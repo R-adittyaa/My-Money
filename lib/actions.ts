@@ -1,22 +1,57 @@
-// lib/actions.ts
 "use server";
 
 import { auth } from "@/auth";
 import { revalidatePath } from "next/cache";
-import { saveInsightSettings, InsightSettingsType } from "@/lib/storage";
+import {
+  addTransaction,
+  saveInsightSettings,
+  InsightSettingsType,
+} from "@/lib/storage";
+import { INSIGHT_TEMPLATES } from "@/lib/insight-config";
+import {
+  sanitizeInsightSettings,
+  validateTransactionInput,
+} from "@/lib/validation";
 
-export async function saveInsightSettingsAction(settings: InsightSettingsType) {
+export async function saveInsightSettingsAction(
+  settings: Partial<InsightSettingsType>
+) {
   const session = await auth();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
 
-  // Panggil fungsi asli dari storage
-  await saveInsightSettings(session.user.id, settings);
+  const sanitized = sanitizeInsightSettings(settings, INSIGHT_TEMPLATES);
+  await saveInsightSettings(session.user.id, sanitized);
 
-  // Segarkan halaman agar perubahan langsung terlihat
   revalidatePath("/");
   revalidatePath("/pengaturan");
 
-  return { success: true };
+  return { success: true, data: sanitized };
+}
+
+export async function createValidatedTransactionAction(raw: {
+  date: string;
+  amount: number;
+  type: "income" | "expense";
+  category: string;
+  wallet?: string;
+  notes?: string;
+}) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    throw new Error("Unauthorized");
+  }
+
+  const checked = validateTransactionInput(raw);
+  if (!checked.ok) {
+    throw new Error(checked.error);
+  }
+
+  const created = await addTransaction(session.user.id, checked.data);
+  revalidatePath("/");
+  revalidatePath("/transaksi");
+  revalidatePath("/statistik");
+
+  return { success: true, data: created };
 }

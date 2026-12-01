@@ -4,6 +4,12 @@ import { useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 
+type TopCategory = {
+  name: string;
+  value: number;
+  percentage: number;
+};
+
 type Props = {
   type: "dashboard" | "statistik";
   data: {
@@ -11,117 +17,202 @@ type Props = {
     income?: number;
     expense?: number;
     monthLabel?: string;
-    topCategories?: { name: string; value: number; percentage: number }[];
+    topCategories?: TopCategory[];
   };
   onClose: () => void;
 };
 
+function formatRupiah(n: number): string {
+  const sign = n < 0 ? "-" : "";
+  return sign + "Rp " + Math.abs(n).toLocaleString("id-ID");
+}
+
 export default function ShareCard({ type, data, onClose }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const monthLabel = data.monthLabel || "Bulan Ini";
+  const balance = data.balance ?? 0;
+  const income = data.income ?? 0;
+  const expense = data.expense ?? 0;
+
+  const buildReceiptText = () => {
+    const lines = [
+      "=== MY MONEY · STRUK RINGKASAN ===",
+      `Periode : ${monthLabel}`,
+      "----------------------------------",
+    ];
+
+    if (type === "dashboard") {
+      lines.push(`Saldo       : ${formatRupiah(balance)}`);
+      lines.push(`Pemasukan   : ${formatRupiah(income)}`);
+      lines.push(`Pengeluaran : ${formatRupiah(expense)}`);
+    } else {
+      lines.push(`Total Keluar: ${formatRupiah(expense)}`);
+      if (data.topCategories && data.topCategories.length > 0) {
+        lines.push("Top Kategori:");
+        data.topCategories.slice(0, 3).forEach((c, idx) => {
+          lines.push(
+            `${idx + 1}. ${c.name} (${c.percentage}%) - ${formatRupiah(c.value)}`
+          );
+        });
+      }
+    }
+
+    lines.push("----------------------------------");
+    lines.push("Dicatat lewat My Money");
+    return lines.join("\n");
+  };
+
+  const handleCopyText = async () => {
+    try {
+      await navigator.clipboard.writeText(buildReceiptText());
+      setCopied(true);
+      toast.success("Ringkasan struk berhasil disalin!");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Gagal menyalin teks ke clipboard");
+    }
+  };
 
   const handleDownload = async () => {
     if (!cardRef.current) return;
     setIsDownloading(true);
     try {
-      const dataUrl = await toPng(cardRef.current, { quality: 1, pixelRatio: 2 });
+      const dataUrl = await toPng(cardRef.current, {
+        quality: 1,
+        pixelRatio: 2,
+        cacheBust: true,
+      });
       const link = document.createElement("a");
-      link.download = `mymoney-${type}-${Date.now()}.png`;
+      link.download = `mymoney-struk-${type}-${Date.now()}.png`;
       link.href = dataUrl;
       link.click();
-      toast.success("Gambar berhasil di-download!");
-    } catch (err) {
-      toast.error("Gagal membuat gambar");
+      toast.success("Struk PNG berhasil di-download!");
+    } catch {
+      toast.error("Gagal membuat gambar struk");
     } finally {
       setIsDownloading(false);
     }
   };
 
-  const formatRupiah = (n: number) => "Rp " + Math.abs(n).toLocaleString("id-ID");
-
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md">
-      {/* Tombol Close di luar card */}
-      <button onClick={onClose} className="absolute top-6 right-6 text-white/50 hover:text-white p-2">
-        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
-
-      {/* CARD POSTER (Ini yang bakal di screenshot) */}
-      <div className="flex flex-col items-center gap-6 animate-in zoom-in-95 duration-300">
-        <div 
-          ref={cardRef} 
-          className="w-[320px] sm:w-[360px] bg-gradient-to-br from-gray-900 via-black to-gray-900 rounded-3xl p-6 text-white shadow-2xl relative overflow-hidden"
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="flex flex-col items-center gap-4 w-full max-w-sm"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* AREA STRUK YANG BISA DI-EXPORT PNG */}
+        <div
+          ref={cardRef}
+          className="w-full bg-zinc-950 text-zinc-100 rounded-2xl border border-zinc-800 p-5 shadow-2xl font-mono"
         >
-          {/* Ornamen Background */}
-          <div className="absolute -top-20 -right-20 w-48 h-48 bg-red-500/20 rounded-full blur-3xl"></div>
-          <div className="absolute -bottom-20 -left-20 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl"></div>
-
-          {/* Header Card */}
-          <div className="flex items-center gap-2 mb-8 relative z-10">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-500 to-red-700 flex items-center justify-center text-white font-bold text-xs">Rp</div>
-            <h2 className="text-sm font-bold tracking-widest uppercase opacity-80">My Money</h2>
+          {/* Header Struk */}
+          <div className="text-center pb-3 border-b border-dashed border-zinc-700">
+            <div className="inline-flex items-center gap-2">
+              <span className="w-6 h-6 rounded bg-red-600 text-white font-sans font-bold text-xs flex items-center justify-center">
+                Rp
+              </span>
+              <span className="font-sans font-bold tracking-wider uppercase text-sm">
+                My Money
+              </span>
+            </div>
+            <p className="text-[11px] text-zinc-400 mt-1">
+              STRUK RINGKASAN · {monthLabel.toUpperCase()}
+            </p>
           </div>
 
-          {/* ISI CARD: DASHBOARD */}
-          {type === "dashboard" && (
-            <div className="relative z-10 space-y-6">
-              <div>
-                <p className="text-[10px] text-gray-400 uppercase tracking-widest mb-1">Total Saldo · {data.monthLabel}</p>
-                <p className="text-4xl font-bold tabular-nums">{formatRupiah(data.balance || 0)}</p>
+          {/* Isi Struk */}
+          {type === "dashboard" ? (
+            <div className="py-4 space-y-2.5 text-xs border-b border-dashed border-zinc-700">
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">SALDO BERSIH</span>
+                <span className="font-sans font-bold text-base tabular-nums text-white">
+                  {formatRupiah(balance)}
+                </span>
               </div>
-              <div className="grid grid-cols-2 gap-3 pt-4 border-t border-white/10">
-                <div>
-                  <p className="text-[10px] text-green-400 mb-1">↓ Pemasukan</p>
-                  <p className="text-sm font-semibold">{formatRupiah(data.income || 0)}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-red-400 mb-1">↑ Pengeluaran</p>
-                  <p className="text-sm font-semibold">{formatRupiah(data.expense || 0)}</p>
-                </div>
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">PEMASUKAN</span>
+                <span className="tabular-nums text-emerald-400 font-medium">
+                  +{formatRupiah(income)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">PENGELUARAN</span>
+                <span className="tabular-nums text-red-400 font-medium">
+                  -{formatRupiah(expense)}
+                </span>
               </div>
             </div>
-          )}
-
-          {/* ISI CARD: STATISTIK */}
-          {type === "statistik" && (
-            <div className="relative z-10 space-y-6">
-              <div>
-                <p className="text-[10px] text-gray-400 uppercase tracking-widest mb-1">Pengeluaran · {data.monthLabel}</p>
-                <p className="text-3xl font-bold tabular-nums text-red-400">{formatRupiah(data.expense || 0)}</p>
+          ) : (
+            <div className="py-4 space-y-3 text-xs border-b border-dashed border-zinc-700">
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">TOTAL KELUAR</span>
+                <span className="font-sans font-bold text-base tabular-nums text-red-400">
+                  {formatRupiah(expense)}
+                </span>
               </div>
-              <div className="space-y-3 pt-4 border-t border-white/10">
-                <p className="text-[10px] text-gray-400 uppercase tracking-widest mb-2">Top Kategori</p>
+              <div className="space-y-1.5 pt-2 border-t border-zinc-800">
+                <p className="text-[10px] text-zinc-500 uppercase">
+                  Top Kategori
+                </p>
                 {data.topCategories?.slice(0, 3).map((c, i) => (
-                  <div key={i} className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${i === 0 ? "bg-red-500" : i === 1 ? "bg-orange-500" : "bg-yellow-500"}`}></span>
-                      {c.name}
+                  <div
+                    key={i}
+                    className="flex items-center justify-between text-[11px]"
+                  >
+                    <span className="truncate pr-2">
+                      {i + 1}. {c.name} ({c.percentage}%)
                     </span>
-                    <span className="font-semibold">{c.percentage}%</span>
+                    <span className="tabular-nums text-zinc-200">
+                      {formatRupiah(c.value)}
+                    </span>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Footer Card */}
-          <div className="mt-8 pt-4 border-t border-white/10 text-center relative z-10">
-            <p className="text-[9px] text-gray-500">Catat Keuanganmu Lebih Rapi</p>
+          {/* Footer Struk */}
+          <div className="pt-3 text-center space-y-1">
+            <p className="text-[10px] text-zinc-500">
+              Simpan atau salin ringkasan catatanmu
+            </p>
+            <p className="text-[10px] tracking-widest text-zinc-600">
+              * * * TERIMA KASIH * * *
+            </p>
           </div>
         </div>
 
-        {/* Tombol Aksi (Di bawah card) */}
-        <div className="flex gap-3">
-          <button onClick={onClose} className="px-6 py-2.5 rounded-xl bg-white/10 text-white text-sm font-medium hover:bg-white/20 transition">
-            Batal
-          </button>
-          <button 
-            onClick={handleDownload} 
-            disabled={isDownloading}
-            className="px-6 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition flex items-center gap-2 disabled:opacity-50"
+        {/* TOMBOL AKSI: SALIN, DOWNLOAD PNG, TUTUP */}
+        <div className="flex flex-wrap items-center justify-center gap-2 w-full">
+          <button
+            type="button"
+            onClick={handleCopyText}
+            className="flex-1 min-w-[120px] px-4 py-2.5 rounded-xl bg-white text-zinc-950 text-xs font-semibold hover:bg-zinc-200 transition cursor-pointer"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            {copied ? "✓ Tersalin" : "Salin Struk"}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={isDownloading}
+            className="flex-1 min-w-[130px] px-4 py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition disabled:opacity-50 cursor-pointer"
+          >
             {isDownloading ? "Menyimpan..." : "Download PNG"}
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2.5 rounded-xl bg-white/10 text-white text-xs font-medium hover:bg-white/20 transition cursor-pointer"
+          >
+            Tutup
           </button>
         </div>
       </div>

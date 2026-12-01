@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import ShareCard from "./ShareCard";
+import ShareCard from "@/components/ShareCard";
 
 type Props = {
   balance: number;
@@ -10,20 +10,48 @@ type Props = {
   monthLabel: string;
 };
 
-export default function ShareDashboardButton({ balance, income, expense, monthLabel }: Props) {
-  const [isOpen, setIsOpen] = useState(false);
+export default function ShareDashboardButton({
+  balance,
+  income,
+  expense,
+  monthLabel,
+}: Props) {
+  const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button onClick={() => setIsOpen(true)} className="absolute top-4 right-4 bg-white/20 hover:bg-white/30 backdrop-blur-sm p-2 rounded-full text-white transition z-20">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-medium backdrop-blur-sm transition cursor-pointer"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+        </svg>
+        <span>Struk / Salin</span>
       </button>
 
-      {isOpen && (
-        <ShareCard 
-          type="dashboard" 
-          data={{ balance, income, expense, monthLabel }} 
-          onClose={() => setIsOpen(false)} 
+      {open && (
+        <ShareCard
+          type="dashboard"
+          data={{
+            balance,
+            income,
+            expense,
+            monthLabel,
+          }}
+          onClose={() => setOpen(false)}
         />
       )}
     </>
