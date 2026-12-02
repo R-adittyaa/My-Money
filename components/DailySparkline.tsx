@@ -26,8 +26,8 @@ export default function DailySparkline({ points, monthLabel }: Props) {
   if (!points.length) return null;
 
   const width = 480;
-  const height = 110;
-  const padX = 10;
+  const height = 112;
+  const padX = 12;
   const padY = 14;
   const innerW = width - padX * 2;
   const innerH = height - padY * 2;
@@ -58,10 +58,13 @@ export default function DailySparkline({ points, monthLabel }: Props) {
     hoveredIdx !== null ? coords[hoveredIdx] : coords[coords.length - 1];
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 shadow-sm space-y-3">
+    <section
+      aria-label={`Arus kas bersih harian ${monthLabel}`}
+      className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400 font-semibold">
+          <p className="text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400 font-semibold">
             Arus Kas Bersih Harian · {monthLabel}
           </p>
           <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 tabular-nums">
@@ -79,7 +82,7 @@ export default function DailySparkline({ points, monthLabel }: Props) {
           </p>
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] tabular-nums">
+        <div className="flex items-center gap-3 text-[11px] font-medium tabular-nums">
           <span className="text-emerald-600 dark:text-emerald-400">
             ↓ {formatRupiah(active.point.income)}
           </span>
@@ -97,12 +100,11 @@ export default function DailySparkline({ points, monthLabel }: Props) {
         >
           <defs>
             <linearGradient id="sparklineFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ef4444" stopOpacity="0.22" />
+              <stop offset="0%" stopColor="#ef4444" stopOpacity="0.2" />
               <stop offset="100%" stopColor="#ef4444" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
-          {/* Garis nol */}
           <line
             x1={padX}
             y1={zeroY}
@@ -114,20 +116,17 @@ export default function DailySparkline({ points, monthLabel }: Props) {
             strokeWidth="1"
           />
 
-          {/* Area di bawah kurva */}
           <path d={areaPath} fill="url(#sparklineFill)" />
 
-          {/* Garis tren */}
           <path
             d={linePath}
             fill="none"
             stroke="#ef4444"
-            strokeWidth="2.5"
+            strokeWidth="2.25"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Titik & zona hover per hari */}
           {coords.map((c, idx) => {
             const isSelected =
               hoveredIdx === idx || (hoveredIdx === null && idx === coords.length - 1);
@@ -159,6 +158,6 @@ export default function DailySparkline({ points, monthLabel }: Props) {
           })}
         </svg>
       </div>
-    </div>
+    </section>
   );
 }

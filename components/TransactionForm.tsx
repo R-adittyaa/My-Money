@@ -74,7 +74,7 @@ function SubmitButton({ disabled }: { disabled: boolean }) {
     <button
       type="submit"
       disabled={pending || disabled}
-      className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-medium py-2.5 rounded-lg transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center"
+      className="w-full bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-700 hover:to-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 text-white font-semibold py-2.5 rounded-xl transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center cursor-pointer"
     >
       {pending ? "Menyimpan..." : "Simpan Transaksi"}
     </button>
@@ -143,7 +143,9 @@ export default function TransactionForm({
     if (!form) return;
 
     const hiddenInput = form.querySelector<HTMLInputElement>('input[name="amount"]');
-    const visibleInput = form.querySelector<HTMLInputElement>('input[type="text"], input[inputmode="numeric"]');
+    const visibleInput = form.querySelector<HTMLInputElement>(
+      'input[type="text"], input[inputmode="numeric"]'
+    );
 
     const current = Number(hiddenInput?.value || 0);
     const next = reset ? 0 : current + delta;
@@ -195,7 +197,12 @@ export default function TransactionForm({
   }
 
   if (!isMounted) {
-    return <div className="h-96 bg-gray-100 dark:bg-gray-800 rounded-2xl animate-pulse"></div>;
+    return (
+      <div
+        aria-hidden="true"
+        className="h-96 bg-gray-100 dark:bg-gray-800/80 rounded-2xl animate-pulse"
+      />
+    );
   }
 
   return (
@@ -204,17 +211,22 @@ export default function TransactionForm({
         key={formKey}
         ref={formRef}
         action={onSubmit}
-        className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 shadow-sm space-y-3"
+        className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4"
       >
-        <div className="flex items-center gap-2">
-          <span className="w-1 h-4 bg-red-600 rounded-full"></span>
-          <h2 className="font-semibold text-sm">Tambah Transaksi</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="w-1 h-4 bg-red-600 rounded-full" />
+            <h2 className="font-semibold text-sm tracking-tight">Tambah Transaksi</h2>
+          </div>
+          <span className="text-[11px] text-gray-400 dark:text-gray-500">
+            * Wajib diisi
+          </span>
         </div>
 
         {/* Date & Time */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
+            <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
               Tanggal <span className="text-red-500">*</span>
             </label>
             <input
@@ -223,11 +235,11 @@ export default function TransactionForm({
               required
               value={currentDate}
               onChange={(e) => setCurrentDate(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:ring-2 focus:ring-red-500 outline-none"
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500 transition"
             />
           </div>
           <div>
-            <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
+            <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
               Jam <span className="text-red-500">*</span>
             </label>
             <input
@@ -236,65 +248,62 @@ export default function TransactionForm({
               required
               value={currentTime}
               onChange={(e) => setCurrentTime(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:ring-2 focus:ring-red-500 outline-none"
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500 transition"
             />
           </div>
         </div>
 
         {/* Tipe */}
         <div>
-          <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
+          <span className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
             Tipe <span className="text-red-500">*</span>
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="cursor-pointer">
-              <input
-                type="radio"
-                name="type"
-                value="expense"
-                defaultChecked={selectedType === "expense"}
-                onChange={() => {
-                  setSelectedType("expense");
-                  setSelectedCategory("");
-                }}
-                className="peer sr-only"
-              />
-              <div className="rounded-lg border border-gray-300 dark:border-gray-700 py-2 text-center text-xs font-medium text-gray-700 dark:text-gray-300 peer-checked:bg-red-600 peer-checked:text-white transition">
-                ↓ Keluar
-              </div>
-            </label>
-            <label className="cursor-pointer">
-              <input
-                type="radio"
-                name="type"
-                value="income"
-                defaultChecked={selectedType === "income"}
-                onChange={() => {
-                  setSelectedType("income");
-                  setSelectedCategory("");
-                }}
-                className="peer sr-only"
-              />
-              <div className="rounded-lg border border-gray-300 dark:border-gray-700 py-2 text-center text-xs font-medium text-gray-700 dark:text-gray-300 peer-checked:bg-green-600 peer-checked:text-white transition">
-                ↑ Masuk
-              </div>
-            </label>
+          </span>
+          <input type="hidden" name="type" value={selectedType} />
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 dark:bg-gray-800/80 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedType("expense");
+                setSelectedCategory("");
+              }}
+              className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+                selectedType === "expense"
+                  ? "bg-red-600 text-white shadow-xs"
+                  : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+              }`}
+            >
+              ↓ Keluar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedType("income");
+                setSelectedCategory("");
+              }}
+              className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                selectedType === "income"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+              }`}
+            >
+              ↑ Masuk
+            </button>
           </div>
         </div>
 
         {/* Nominal + Preset Cepat */}
         <div className="space-y-2">
-          <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
+          <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1 block">
             Nominal <span className="text-red-500">*</span>
           </label>
           <AmountInput name="amount" required autoFocus />
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {QUICK_PRESETS.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => applyPresetAmount(preset)}
-                className="px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:border-red-500 hover:text-red-600 dark:hover:text-red-400 transition tabular-nums cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700 text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:border-red-500 hover:text-red-600 dark:hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition tabular-nums cursor-pointer"
               >
                 +Rp {preset.toLocaleString("id-ID")}
               </button>
@@ -302,7 +311,7 @@ export default function TransactionForm({
             <button
               type="button"
               onClick={() => applyPresetAmount(0, true)}
-              className="px-2 py-1 rounded-lg text-[11px] text-gray-500 hover:text-red-600 transition cursor-pointer"
+              className="px-2 py-1 rounded-lg text-[11px] font-medium text-gray-500 hover:text-red-600 dark:hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer"
             >
               Reset
             </button>
@@ -311,32 +320,32 @@ export default function TransactionForm({
 
         {/* Kategori + Saran Otomatis */}
         <div>
-          <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
+          <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
             Kategori <span className="text-red-500">*</span>
           </label>
           <input type="hidden" name="category" value={selectedCategory} />
           <button
             type="button"
             onClick={() => setIsCategoryModalOpen(true)}
-            className={`w-full rounded-lg border px-3 py-2 text-sm text-left flex justify-between items-center transition ${
+            className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-left flex justify-between items-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
               selectedCategory
-                ? "border-red-500 bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 font-medium"
-                : "border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-500 hover:border-gray-400"
+                ? "border-red-500 bg-red-50/80 dark:bg-red-950/25 text-red-700 dark:text-red-300 font-medium"
+                : "border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-500 dark:text-gray-400 hover:border-gray-400"
             }`}
           >
             <span>{selectedCategory || "Pilih Kategori..."}</span>
-            <span className="text-xs opacity-50">▼</span>
+            <span className="text-xs opacity-60">▼</span>
           </button>
 
           {suggestedCategoryName && selectedCategory !== suggestedCategoryName && (
-            <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-2.5 py-1.5 text-xs">
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-3 py-2 text-xs">
               <span className="text-amber-900 dark:text-amber-200 truncate">
                 Saran kategori: <strong>{suggestedCategoryName}</strong>
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedCategory(suggestedCategoryName)}
-                className="px-2 py-0.5 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold shrink-0 transition cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 text-white text-[11px] font-semibold shrink-0 transition cursor-pointer"
               >
                 Pakai
               </button>
@@ -346,47 +355,47 @@ export default function TransactionForm({
 
         {/* Sumber Dana */}
         <div>
-          <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
+          <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
             Sumber Dana <span className="text-red-500">*</span>
           </label>
           <input type="hidden" name="wallet" value={selectedWallet} />
           <button
             type="button"
             onClick={() => setIsWalletModalOpen(true)}
-            className={`w-full rounded-lg border px-3 py-2 text-sm text-left flex justify-between items-center transition ${
+            className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-left flex justify-between items-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
               selectedWallet
-                ? "border-red-500 bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 font-medium"
-                : "border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-500 hover:border-gray-400"
+                ? "border-red-500 bg-red-50/80 dark:bg-red-950/25 text-red-700 dark:text-red-300 font-medium"
+                : "border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-500 dark:text-gray-400 hover:border-gray-400"
             }`}
           >
             <span>{selectedWallet || "Pilih Dompet..."}</span>
-            <span className="text-xs opacity-50">▼</span>
+            <span className="text-xs opacity-60">▼</span>
           </button>
         </div>
 
         {/* Catatan */}
         <div>
-          <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
-            Catatan <span className="text-gray-400 dark:text-gray-500">(opsional)</span>
+          <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
+            Catatan <span className="text-gray-400 dark:text-gray-500 font-normal">(opsional)</span>
           </label>
           <input
             name="notes"
             value={notesValue}
             onChange={(e) => setNotesValue(e.target.value)}
             placeholder="Misal: Makan siang"
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder-gray-400 px-3 py-2 text-sm focus:ring-2 focus:ring-red-500 outline-none"
+            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-900 dark:text-gray-100 placeholder-gray-400 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 transition"
           />
         </div>
 
         {/* Lokasi */}
         <div>
-          <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
-            Lokasi <span className="text-gray-400 dark:text-gray-500">(opsional)</span>
+          <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
+            Lokasi <span className="text-gray-400 dark:text-gray-500 font-normal">(opsional)</span>
           </label>
           <input
             name="location"
             placeholder="Misal: Warteg Bahari"
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder-gray-400 px-3 py-2 text-sm focus:ring-2 focus:ring-red-500 outline-none"
+            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-900 dark:text-gray-100 placeholder-gray-400 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 transition"
           />
         </div>
 

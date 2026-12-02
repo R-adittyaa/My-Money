@@ -7,6 +7,8 @@ import {
   getInsightSettings,
   getGoals,
   getDebts,
+  getCategories,
+  getWallets,
 } from "@/lib/storage";
 import { INSIGHT_TEMPLATES, type MoodType } from "@/lib/insight-config";
 import { auth } from "@/auth";
@@ -17,12 +19,13 @@ import ChartKlien from "@/components/ChartKlien";
 import BudgetProgress from "@/components/BudgetProgress";
 import BudgetAlert from "@/components/BudgetAlert";
 import BalanceDisplay from "@/components/BalanceDisplay";
-import TransactionDetail from "@/components/TransactionDetail";
 import ShareDashboardButton from "@/components/ShareDashboardButton";
 import DailyInsightWidget from "@/components/DailyInsightWidget";
 import DailySparkline, { type DailyCashflowPoint } from "@/components/DailySparkline";
 import GoalsDebtsPulse from "@/components/GoalsDebtsPulse";
 import RecurringSyncBanner from "@/components/RecurringSyncBanner";
+import QuickTransactionFAB from "@/components/QuickTransactionFAB";
+import RecentTransactionsFeed from "@/components/RecentTransactionsFeed";
 
 function categoryIcon(category: string): string {
   const c = category.toLowerCase();
@@ -54,33 +57,13 @@ function resolveDailyMood(params: {
 }): MoodType {
   const { todayIncome, todayExpense, avgDailyExpense } = params;
 
-  if (todayIncome === 0 && todayExpense === 0) {
-    return "neutral";
-  }
-
-  if (todayIncome > 0 && todayExpense === 0 && todayIncome >= 250000) {
-    return "excellent";
-  }
-
-  if (todayIncome > todayExpense && todayExpense <= Math.max(avgDailyExpense, 50000)) {
-    return "happy";
-  }
-
-  if (todayIncome > 0 && todayIncome === todayExpense) {
-    return "impas";
-  }
-
-  if (todayExpense > todayIncome && todayIncome > 0) {
-    return "defisit";
-  }
-
-  if (avgDailyExpense > 0 && todayExpense > avgDailyExpense * 1.25) {
-    return "boros";
-  }
-
-  if (todayExpense > 0 && todayIncome === 0 && todayExpense >= 150000) {
-    return "boros";
-  }
+  if (todayIncome === 0 && todayExpense === 0) return "neutral";
+  if (todayIncome > 0 && todayExpense === 0 && todayIncome >= 250000) return "excellent";
+  if (todayIncome > todayExpense && todayExpense <= Math.max(avgDailyExpense, 50000)) return "happy";
+  if (todayIncome > 0 && todayIncome === todayExpense) return "impas";
+  if (todayExpense > todayIncome && todayIncome > 0) return "defisit";
+  if (avgDailyExpense > 0 && todayExpense > avgDailyExpense * 1.25) return "boros";
+  if (todayExpense > 0 && todayIncome === 0 && todayExpense >= 150000) return "boros";
 
   return "neutral";
 }
@@ -95,23 +78,18 @@ export default async function DashboardPage({
   const userId = session.user.id;
 
   const params = await searchParams;
+  const processedCount = await processRecurring(userId);
 
-  // Aman apapun tipe return dari processRecurring (number | array | void)
-  const recurringResult = (await processRecurring(userId)) as unknown;
-  const processedCount =
-    typeof recurringResult === "number"
-      ? recurringResult
-      : Array.isArray(recurringResult)
-        ? recurringResult.length
-        : 0;
-
-  const [all, budgets, insightSettings, goals, debts] = await Promise.all([
-    getTransactions(userId),
-    getBudgets(userId),
-    getInsightSettings(userId).catch(() => null),
-    getGoals ? getGoals(userId).catch(() => []) : Promise.resolve([]),
-    getDebts ? getDebts(userId).catch(() => []) : Promise.resolve([]),
-  ]);
+  const [all, budgets, insightSettings, goals, debts, categories, wallets] =
+    await Promise.all([
+      getTransactions(userId),
+      getBudgets(userId),
+      getInsightSettings(userId).catch(() => null),
+      getGoals(userId).catch(() => []),
+      getDebts(userId).catch(() => []),
+      getCategories(userId).catch(() => []),
+      getWallets(userId).catch(() => []),
+    ]);
 
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
@@ -120,7 +98,16 @@ export default async function DashboardPage({
   const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const activeMonth = params.month || defaultMonth;
 
+  const prevMonthDate = new Date(activeMonth + "-01");
+  prevMonthDate.setMonth(prevMonthDate.getMonth() - 1);
+  const prevMonthStr = prevMonthDate.toISOString().slice(0, 7);
+
+  const nextMonthDate = new Date(activeMonth + "-01");
+  nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
+  const nextMonthStr = nextMonthDate.toISOString().slice(0, 7);
+
   const monthTransactions = all.filter((t) => t.date.startsWith(activeMonth));
+  const prevMonthTransactions = all.filter((t) => t.date.startsWith(prevMonthStr));
   const todayTransactions = all.filter((t) => t.date.startsWith(todayStr));
 
   const todayIncome = todayTransactions
@@ -140,6 +127,15 @@ export default async function DashboardPage({
   const totalExpense = monthTransactions
     .filter((t) => t.type === "expense")
     .reduce((sum, t) => sum + t.amount, 0);
+
+  const prevTotalExpense = prevMonthTransactions
+    .filter((t) => t.type === "expense")
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const expenseDeltaPct =
+    prevTotalExpense > 0
+      ? Math.round(((totalExpense - prevTotalExpense) / prevTotalExpense) * 100)
+      : null;
 
   const balance = totalIncome - totalExpense;
 
@@ -182,10 +178,15 @@ export default async function DashboardPage({
   const avgDailyExpense = totalExpense / daysInMonth;
 
   const isCurrentMonth = activeMonth === defaultMonth;
+  const elapsedDays = isCurrentMonth ? Math.max(now.getDate(), 1) : daysInMonth;
   const remainingDays = isCurrentMonth
     ? Math.max(daysInMonth - now.getDate() + 1, 1)
     : daysInMonth;
   const safeDailyAllowance = balance > 0 ? Math.round(balance / remainingDays) : 0;
+  const currentDailyPace = Math.round(totalExpense / elapsedDays);
+  const projectedMonthExpense = currentDailyPace * daysInMonth;
+  const savingsRate =
+    totalIncome > 0 && balance > 0 ? Math.round((balance / totalIncome) * 100) : 0;
 
   const dailyCashflow: DailyCashflowPoint[] = Array.from(
     { length: daysInMonth },
@@ -256,16 +257,8 @@ export default async function DashboardPage({
     year: "numeric",
   });
 
-  const prevMonth = new Date(activeMonth + "-01");
-  prevMonth.setMonth(prevMonth.getMonth() - 1);
-  const prevMonthStr = prevMonth.toISOString().slice(0, 7);
-
-  const nextMonth = new Date(activeMonth + "-01");
-  nextMonth.setMonth(nextMonth.getMonth() + 1);
-  const nextMonthStr = nextMonth.toISOString().slice(0, 7);
-
   return (
-    <main className="px-4 sm:px-6 lg:px-8 py-5 space-y-5 max-w-4xl mx-auto lg:mx-0 pb-24">
+    <main className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-4xl mx-auto lg:mx-0 pb-28">
       <RecurringSyncBanner processedCount={processedCount} />
 
       {budgetStatuses.length > 0 && <BudgetAlert items={budgetStatuses} />}
@@ -279,27 +272,36 @@ export default async function DashboardPage({
       />
 
       {/* HERO SALDO */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-red-500 via-red-600 to-red-700 p-5 sm:p-6 text-white shadow-lg">
-        <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10 blur-2xl" />
-        <div className="absolute -bottom-16 -left-16 w-52 h-52 rounded-full bg-black/10 blur-3xl" />
+      <section
+        aria-label="Ringkasan saldo bulanan"
+        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-red-600 via-red-600 to-rose-800 p-5 sm:p-7 text-white shadow-[0_14px_34px_-12px_rgba(220,38,38,0.45)] ring-1 ring-white/15"
+      >
+        <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+        <div className="pointer-events-none absolute -top-12 -right-12 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
 
-        <div className="relative">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
+        <div className="relative space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-2.5 py-1 ring-1 ring-white/15">
               <Link
                 href={`/?month=${prevMonthStr}`}
-                className="p-1 rounded-full hover:bg-white/20 transition text-white/70 hover:text-white"
+                aria-label="Bulan sebelumnya"
+                className="p-1 rounded-full hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition text-white/80 hover:text-white"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
               </Link>
-              <p className="text-xs uppercase tracking-widest opacity-90 font-medium">
-                Saldo · {monthLabel}
-              </p>
+              <span className="px-1.5 text-[11px] uppercase tracking-[0.14em] font-semibold text-white/95">
+                {monthLabel}
+              </span>
               <Link
                 href={`/?month=${nextMonthStr}`}
-                className="p-1 rounded-full hover:bg-white/20 transition text-white/70 hover:text-white"
+                aria-label="Bulan berikutnya"
+                className="p-1 rounded-full hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition text-white/80 hover:text-white"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
               </Link>
             </div>
 
@@ -317,67 +319,88 @@ export default async function DashboardPage({
             expense={totalExpense}
           />
 
-          <div className="mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-white/85">
+          <div className="pt-3.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-white/85 font-medium">
               {isCurrentMonth
-                ? `Ritme aman (${remainingDays} hari tersisa)`
-                : `Estimasi harian (${daysInMonth} hari)`}
+                ? `Ritme aman · ${remainingDays} hari tersisa`
+                : `Estimasi harian · ${daysInMonth} hari`}
             </span>
-            <span className="font-semibold tabular-nums bg-black/20 px-2.5 py-1 rounded-lg">
+            <span className="font-semibold tabular-nums bg-black/25 px-3 py-1 rounded-full ring-1 ring-white/15">
               {balance > 0
                 ? `~${formatRupiah(safeDailyAllowance)} / hari`
+                : isCurrentMonth && totalExpense > 0
+                ? `Proyeksi keluar: ~${formatRupiah(projectedMonthExpense)}`
                 : "Saldo belum positif"}
             </span>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* STATISTIK BAWAH SALDO */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3 shadow-sm">
-          <p className="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      {/* METRIK CEPAT + PERBANDINGAN BULAN LALU */}
+      <section aria-label="Metrik utama bulan ini" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex sm:flex-col items-center sm:items-start justify-between gap-2">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
             Rata-rata / hari
           </p>
-          <p className="text-sm font-semibold mt-1 tabular-nums">
-            {formatRupiah(Math.round(avgDailyExpense))}
-          </p>
+          <div className="flex items-baseline gap-2">
+            <p className="text-base font-bold tracking-tight tabular-nums text-gray-900 dark:text-gray-100">
+              {formatRupiah(Math.round(avgDailyExpense))}
+            </p>
+            {expenseDeltaPct !== null && (
+              <span
+                className={`text-[11px] font-semibold tabular-nums ${
+                  expenseDeltaPct <= 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-red-600 dark:text-red-400"
+                }`}
+              >
+                {expenseDeltaPct > 0 ? `+${expenseDeltaPct}%` : `${expenseDeltaPct}%`}
+              </span>
+            )}
+          </div>
         </div>
-        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3 shadow-sm">
-          <p className="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">
+
+        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex sm:flex-col items-center sm:items-start justify-between gap-2">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
             Transaksi
           </p>
-          <p className="text-sm font-semibold mt-1 tabular-nums">
+          <p className="text-base font-bold tracking-tight tabular-nums text-gray-900 dark:text-gray-100">
             {monthTransactions.length}x
           </p>
         </div>
-        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3 shadow-sm">
-          <p className="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">
+
+        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex sm:flex-col items-center sm:items-start justify-between gap-2">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
             Rasio hemat
           </p>
           <p
-            className={`text-sm font-semibold mt-1 tabular-nums ${
-              totalIncome > 0 && balance / totalIncome >= 0.2
-                ? "text-green-600 dark:text-green-400"
+            className={`text-base font-bold tracking-tight tabular-nums ${
+              savingsRate >= 20
+                ? "text-emerald-600 dark:text-emerald-400"
                 : "text-red-600 dark:text-red-400"
             }`}
           >
-            {totalIncome > 0 && balance > 0
-              ? Math.round((balance / totalIncome) * 100) + "%"
-              : "0%"}
+            {savingsRate}%
           </p>
         </div>
-      </div>
+      </section>
 
       {budgetStatuses.length > 0 && <BudgetProgress items={budgetStatuses} />}
 
       {expenseByCategory.length > 0 && (
-        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 shadow-sm space-y-3">
+        <section
+          aria-label="Rincian pengeluaran"
+          className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4"
+        >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-1 h-4 bg-red-600 rounded-full"></span>
-              <h2 className="font-semibold text-sm">Pengeluaran</h2>
+            <div className="flex items-center gap-2.5">
+              <span className="w-1 h-4 bg-red-600 rounded-full" />
+              <h2 className="font-semibold text-sm tracking-tight">Pengeluaran</h2>
             </div>
-            <Link href="/statistik" className="text-xs text-red-600 dark:text-red-400 hover:underline">
+            <Link
+              href="/statistik"
+              className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded"
+            >
               Lihat detail →
             </Link>
           </div>
@@ -385,22 +408,25 @@ export default async function DashboardPage({
           {topCategory && (
             <Link
               href={`/statistik/kategori/${slugifyCategory(topCategory.name)}`}
-              className="flex items-center justify-between gap-3 rounded-xl bg-red-50/80 dark:bg-red-950/25 border border-red-200/70 dark:border-red-900/50 px-3 py-2 text-xs hover:border-red-400 transition"
+              className="group flex items-center justify-between gap-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-700/70 px-3.5 py-2.5 text-xs hover:border-red-500/60 hover:bg-red-50/50 dark:hover:bg-red-950/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition"
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <span>{categoryIcon(topCategory.name)}</span>
-                <span className="truncate font-medium text-gray-800 dark:text-gray-200">
-                  Terbesar: <strong>{topCategory.name}</strong> ({topCategoryPct}%)
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-sm">{categoryIcon(topCategory.name)}</span>
+                <span className="truncate text-gray-700 dark:text-gray-200">
+                  Terbesar: <strong className="font-semibold">{topCategory.name}</strong>{" "}
+                  <span className="tabular-nums text-gray-500 dark:text-gray-400">
+                    ({topCategoryPct}%)
+                  </span>
                 </span>
               </div>
-              <span className="font-semibold tabular-nums text-red-600 dark:text-red-400 shrink-0">
+              <span className="font-semibold tabular-nums text-red-600 dark:text-red-400 shrink-0 group-hover:translate-x-0.5 transition-transform">
                 {formatRupiah(topCategory.value)} →
               </span>
             </Link>
           )}
 
           <ChartKlien data={expenseByCategory} type="expense" />
-        </div>
+        </section>
       )}
 
       {monthTransactions.length > 0 && (
@@ -412,44 +438,49 @@ export default async function DashboardPage({
         debts={debts as Record<string, unknown>[]}
       />
 
-      <section className="space-y-3">
+      <section aria-label="Transaksi terbaru" className="space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-1 h-4 bg-red-600 rounded-full"></span>
-            <h2 className="font-semibold text-sm">Transaksi Terbaru</h2>
+          <div className="flex items-center gap-2.5">
+            <span className="w-1 h-4 bg-red-600 rounded-full" />
+            <h2 className="font-semibold text-sm tracking-tight">Transaksi Terbaru</h2>
           </div>
-          <Link href="/transaksi" className="text-xs text-red-600 dark:text-red-400 hover:underline">
+          <Link
+            href="/transaksi"
+            className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded"
+          >
             Lihat semua →
           </Link>
         </div>
 
         {recentTransactions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 py-12 text-center">
-            <p className="text-4xl mb-2">📝</p>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Belum ada transaksi
+          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/50 py-12 px-4 text-center space-y-2">
+            <p className="text-3xl" aria-hidden="true">📝</p>
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Belum ada transaksi tercatat
             </p>
-            <Link
-              href="/transaksi"
-              className="inline-block mt-3 text-xs bg-red-600 hover:bg-red-700 text-white font-medium px-4 py-2 rounded-lg transition"
-            >
-              + Tambah Transaksi
-            </Link>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Catat pemasukan atau pengeluaran pertamamu untuk mulai memantau arus kas.
+            </p>
+            <div className="pt-2">
+              <Link
+                href="/transaksi"
+                className="inline-flex items-center justify-center text-xs bg-red-600 hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 text-white font-semibold px-4 py-2.5 rounded-xl transition"
+              >
+                + Tambah Transaksi
+              </Link>
+            </div>
           </div>
         ) : (
-          <ul className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800 overflow-hidden shadow-sm">
-            {recentTransactions.map((t) => (
-              <TransactionDetail
-                key={t.id}
-                transaction={t}
-                categoryIcon={categoryIcon(t.category)}
-                onDelete={handleDelete}
-                onUpdate={handleUpdate}
-              />
-            ))}
-          </ul>
+          <RecentTransactionsFeed
+            transactions={recentTransactions}
+            onDelete={handleDelete}
+            onUpdate={handleUpdate}
+          />
         )}
       </section>
+
+      {/* TOMBOL CATAT KILAT (CTRL+K) */}
+      <QuickTransactionFAB categories={categories} wallets={wallets} />
     </main>
   );
 }
