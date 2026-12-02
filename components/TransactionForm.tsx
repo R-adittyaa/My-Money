@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { useRef, useTransition, useState, useEffect, useMemo } from "react";
+import { useRef, useTransition, useState, useMemo, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
 import AmountInput from "./AmountInput";
 import CategoryModal from "./CategoryModal";
@@ -26,45 +26,47 @@ const QUICK_PRESETS = [10000, 20000, 50000, 100000];
 
 const KEYWORD_CATEGORY_MAP: {
   keywords: string[];
-  preferredTypes: ("expense" | "income")[];
   hints: string[];
 }[] = [
   {
     keywords: ["kopi", "makan", "nasi", "ayam", "soto", "bakso", "sarapan", "snack", "food", "warteg"],
-    preferredTypes: ["expense"],
     hints: ["makan", "food", "kopi", "kuliner"],
   },
   {
     keywords: ["bensin", "pertalite", "pertamax", "gojek", "grab", "parkir", "tol", "ojek", "transport"],
-    preferredTypes: ["expense"],
     hints: ["transport", "bensin", "ojek"],
   },
   {
     keywords: ["token", "listrik", "pln", "wifi", "internet", "kuota", "pulsa", "air", "pdam", "tagihan"],
-    preferredTypes: ["expense"],
     hints: ["tagihan", "listrik", "internet", "air"],
   },
   {
     keywords: ["shopee", "tokopedia", "indomaret", "alfamart", "belanja", "baju", "kaos"],
-    preferredTypes: ["expense"],
     hints: ["belanja", "shop"],
   },
   {
     keywords: ["obat", "apotek", "klinik", "dokter", "vitamin", "kesehatan"],
-    preferredTypes: ["expense"],
     hints: ["kesehatan", "obat", "dokter"],
   },
   {
     keywords: ["game", "steam", "nonton", "bioskop", "ngopi", "nongkrong", "hiburan"],
-    preferredTypes: ["expense"],
     hints: ["hiburan", "nonton", "game"],
   },
   {
     keywords: ["gaji", "bonus", "freelance", "project", "komisi", "thr", "salary"],
-    preferredTypes: ["income"],
     hints: ["gaji", "salary", "bonus"],
   },
 ];
+
+function getInitialDateTime() {
+  const now = new Date();
+  const date = now.toISOString().slice(0, 10);
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return { date, time: `${hh}:${mm}` };
+}
+
+const emptySubscribe = () => () => {};
 
 function SubmitButton({ disabled }: { disabled: boolean }) {
   const { pending } = useFormStatus();
@@ -94,26 +96,21 @@ export default function TransactionForm({
   const [, startTransition] = useTransition();
   const [formKey, setFormKey] = useState(0);
 
-  const [currentDate, setCurrentDate] = useState("");
-  const [currentTime, setCurrentTime] = useState("");
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const [currentDate, setCurrentDate] = useState(() => getInitialDateTime().date);
+  const [currentTime, setCurrentTime] = useState(() => getInitialDateTime().time);
 
   const [selectedType, setSelectedType] = useState<"expense" | "income">("expense");
-  const [amountValue, setAmountValue] = useState<number>(0);
   const [notesValue, setNotesValue] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedWallet, setSelectedWallet] = useState("");
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-    const now = new Date();
-    setCurrentDate(now.toISOString().slice(0, 10));
-    const hh = String(now.getHours()).padStart(2, "0");
-    const mm = String(now.getMinutes()).padStart(2, "0");
-    setCurrentTime(`${hh}:${mm}`);
-  }, [formKey]);
 
   const suggestedCategoryName = useMemo(() => {
     const cleanNote = notesValue.trim().toLowerCase();
@@ -141,27 +138,54 @@ export default function TransactionForm({
     return directMatch ? directMatch.name : null;
   }, [notesValue, categories, selectedType]);
 
+  function applyPresetAmount(delta: number, reset = false) {
+    const form = formRef.current;
+    if (!form) return;
+
+    const hiddenInput = form.querySelector<HTMLInputElement>('input[name="amount"]');
+    const visibleInput = form.querySelector<HTMLInputElement>('input[type="text"], input[inputmode="numeric"]');
+
+    const current = Number(hiddenInput?.value || 0);
+    const next = reset ? 0 : current + delta;
+
+    if (hiddenInput) {
+      hiddenInput.value = next > 0 ? String(next) : "";
+    }
+    if (visibleInput) {
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value"
+      )?.set;
+      setter?.call(visibleInput, next > 0 ? String(next) : "");
+      visibleInput.dispatchEvent(new Event("input", { bubbles: true }));
+      visibleInput.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
   function resetFormState() {
+    const fresh = getInitialDateTime();
     setFormKey((prev) => prev + 1);
-    setAmountValue(0);
+    setCurrentDate(fresh.date);
+    setCurrentTime(fresh.time);
     setNotesValue("");
     setSelectedCategory("");
     setSelectedWallet("");
   }
 
   function onSubmit(formData: FormData) {
-    const rawAmount = Number(formData.get("amount") || amountValue);
+    const amount = Number(formData.get("amount"));
 
     startTransition(async () => {
       try {
         await action(formData);
         toast.success("Transaksi tersimpan!", {
-          description: `Rp ${rawAmount.toLocaleString("id-ID")}`,
+          description: `Rp ${amount.toLocaleString("id-ID")}`,
         });
         resetFormState();
-      } catch (err: any) {
-        if (err?.message && err.message.includes("Budget")) {
-          toast.error(err.message, { duration: 5000 });
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "";
+        if (message.includes("Budget")) {
+          toast.error(message, { duration: 5000 });
           resetFormState();
         } else {
           toast.error("Gagal menyimpan transaksi");
@@ -171,9 +195,7 @@ export default function TransactionForm({
   }
 
   if (!isMounted) {
-    return (
-      <div className="h-96 bg-gray-100 dark:bg-gray-800 rounded-2xl animate-pulse"></div>
-    );
+    return <div className="h-96 bg-gray-100 dark:bg-gray-800 rounded-2xl animate-pulse"></div>;
   }
 
   return (
@@ -265,38 +287,25 @@ export default function TransactionForm({
           <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">
             Nominal <span className="text-red-500">*</span>
           </label>
-          <input type="hidden" name="amount" value={amountValue} />
-          <AmountInput
-            key={`amount-${formKey}-${amountValue}`}
-            name="amountDisplay"
-            value={amountValue}
-            onChange={(val: unknown) => {
-              const num = typeof val === "number" ? val : Number(val);
-              if (!Number.isNaN(num)) setAmountValue(num);
-            }}
-            required
-            autoFocus
-          />
+          <AmountInput name="amount" required autoFocus />
           <div className="flex flex-wrap gap-1.5">
             {QUICK_PRESETS.map((preset) => (
               <button
                 key={preset}
                 type="button"
-                onClick={() => setAmountValue((prev) => (prev || 0) + preset)}
+                onClick={() => applyPresetAmount(preset)}
                 className="px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:border-red-500 hover:text-red-600 dark:hover:text-red-400 transition tabular-nums cursor-pointer"
               >
                 +Rp {preset.toLocaleString("id-ID")}
               </button>
             ))}
-            {amountValue > 0 && (
-              <button
-                type="button"
-                onClick={() => setAmountValue(0)}
-                className="px-2 py-1 rounded-lg text-[11px] text-gray-500 hover:text-red-600 transition cursor-pointer"
-              >
-                Reset
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => applyPresetAmount(0, true)}
+              className="px-2 py-1 rounded-lg text-[11px] text-gray-500 hover:text-red-600 transition cursor-pointer"
+            >
+              Reset
+            </button>
           </div>
         </div>
 
@@ -381,7 +390,7 @@ export default function TransactionForm({
           />
         </div>
 
-        <SubmitButton disabled={!selectedCategory || !selectedWallet || amountValue <= 0} />
+        <SubmitButton disabled={!selectedCategory || !selectedWallet} />
       </form>
 
       <CategoryModal
