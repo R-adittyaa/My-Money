@@ -86,6 +86,12 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
     setWaitingForOperand(false);
   }
 
+  function openModal() {
+    setShowKeypad(true);
+    resetCalculatorState(amount);
+    setOpen(true);
+  }
+
   function closeModal() {
     setOpen(false);
     resetCalculatorState("");
@@ -98,14 +104,11 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((prev) => {
-          const next = !prev;
-          if (!next) {
-            resetCalculatorState("");
-            requestAnimationFrame(() => triggerBtnRef.current?.focus());
-          }
-          return next;
-        });
+        if (open) {
+          closeModal();
+        } else {
+          openModal();
+        }
       } else if (e.key === "Escape" && open) {
         e.preventDefault();
         closeModal();
@@ -113,16 +116,16 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  });
 
   useEffect(() => {
     if (!open) return;
-    const timer = setTimeout(() => {
-      if (!showKeypad) {
+    if (!showKeypad) {
+      const timer = setTimeout(() => {
         amountInputRef.current?.focus();
-      }
-    }, 50);
-    return () => clearTimeout(timer);
+      }, 50);
+      return () => clearTimeout(timer);
+    }
   }, [open, showKeypad]);
 
   function commitAmountValue(nextNum: number) {
@@ -220,12 +223,15 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
 
     if (accumulator === null) {
       setAccumulator(inputVal);
+      setCalcCurrentStr("0");
     } else if (operator && !waitingForOperand) {
       const result = computeCalc(accumulator, operator, inputVal);
       const cleanResult = sanitizeDigits(String(result));
       setAccumulator(Number(cleanResult));
-      setCalcCurrentStr(cleanResult);
+      setCalcCurrentStr("0");
       commitAmountValue(Number(cleanResult));
+    } else {
+      setCalcCurrentStr("0");
     }
 
     setOperator(nextOp);
@@ -234,8 +240,8 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
 
   function handleEquals() {
     if (accumulator === null || operator === null) return;
-    const inputVal = waitingForOperand ? accumulator : Number(calcCurrentStr) || 0;
-    const result = computeCalc(accumulator, operator, inputVal);
+    const rightVal = waitingForOperand ? accumulator : Number(calcCurrentStr) || 0;
+    const result = computeCalc(accumulator, operator, rightVal);
     const cleanResult = sanitizeDigits(String(result));
 
     setCalcCurrentStr(cleanResult);
@@ -247,7 +253,8 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
 
   const calcPreview = useMemo(() => {
     const rightVal = Number(calcCurrentStr) || 0;
-    if (accumulator !== null && operator !== null && !waitingForOperand) {
+    if (accumulator !== null && operator !== null) {
+      if (waitingForOperand) return accumulator;
       return computeCalc(accumulator, operator, rightVal);
     }
     return rightVal;
@@ -256,7 +263,7 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
   const expressionText =
     accumulator !== null && operator !== null
       ? `${accumulator.toLocaleString("id-ID")} ${operator} ${
-          waitingForOperand ? "..." : Number(calcCurrentStr).toLocaleString("id-ID")
+          waitingForOperand ? "0" : Number(calcCurrentStr).toLocaleString("id-ID")
         }`
       : null;
 
@@ -338,7 +345,7 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
       <button
         ref={triggerBtnRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openModal}
         aria-label="Catat transaksi cepat (Ctrl+K)"
         className="fixed bottom-20 lg:bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white px-4 py-3 shadow-[0_10px_28px_-8px_rgba(220,38,38,0.6)] ring-1 ring-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 motion-reduce:transition-none transition cursor-pointer"
       >
@@ -439,9 +446,9 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
                     type="button"
                     aria-pressed={showKeypad}
                     onClick={() => setShowKeypad((prev) => !prev)}
-                    className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-0.5 text-[11px] font-semibold text-gray-700 dark:text-gray-200 hover:border-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer"
+                    className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2.5 py-0.5 text-[11px] font-semibold text-gray-700 dark:text-gray-200 hover:border-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer"
                   >
-                    {showKeypad ? "Keyboard HP" : "Keypad & Hitung"}
+                    {showKeypad ? "Mode Keyboard HP" : "Buka Kalkulator Mini"}
                   </button>
                 </div>
 
@@ -485,12 +492,19 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
                 </div>
 
                 {showKeypad && (
-                  <div className="pt-1 space-y-2 select-none">
+                  <div className="pt-1 space-y-2 select-none border-t border-gray-200/70 dark:border-gray-800/80">
                     <div className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 px-3 py-1.5">
-                      <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400 truncate tabular-nums">
-                        {expressionText ?? `Nominal: Rp ${calcPreview.toLocaleString("id-ID")}`}
-                      </span>
-                      <span className="text-[11px] font-bold text-red-600 dark:text-red-400 tabular-nums shrink-0">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+                          Kalkulator Mini
+                        </p>
+                        <p className="text-[11px] font-mono text-gray-600 dark:text-gray-300 truncate tabular-nums">
+                          {expressionText
+                            ? `${expressionText} =`
+                            : `Angka: ${Number(calcCurrentStr).toLocaleString("id-ID")}`}
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-gray-900 dark:text-gray-100 tabular-nums shrink-0">
                         Rp {calcPreview.toLocaleString("id-ID")}
                       </span>
                     </div>
@@ -601,7 +615,7 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
                         onClick={handleEquals}
                         className="col-span-2 h-10 rounded-xl bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 disabled:opacity-40 text-xs font-bold tracking-tight hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer disabled:cursor-not-allowed"
                       >
-                        {operator ? "= Terapkan Hasil" : "Kalkulator Siap (+ − × ÷)"}
+                        {operator ? "= Hitung Hasil" : "Kalkulator (+ − × ÷)"}
                       </button>
                     </div>
                   </div>
