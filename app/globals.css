@@ -1,12 +1,13 @@
 @import "tailwindcss";
-
 @custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   html {
-    @apply bg-white text-gray-900;
+    @apply bg-stone-50 text-zinc-950 antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
   html.dark {
-    @apply bg-gray-950 text-gray-100;
+    @apply bg-zinc-950 text-zinc-100 antialiased;
   }
 }
 
@@ -18,59 +19,69 @@
   color-scheme: dark;
 }
 
-/* Biar select & option bener-bener kebaca di dark mode */
 select option {
-  background-color: white;
-  color: #111827;
+  background-color: #ffffff;
+  color: #18181b;
 }
 
 .dark select option {
-  background-color: #111827;
-  color: #f3f4f6;
+  background-color: #18181b;
+  color: #f4f4f5;
 }
 
-/* Scrollbar tipis */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 4px;
-}
-.dark ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  width: 6px;
+  height: 6px;
 }
 
-/* Efek Tekan Tombol Global */
+::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.28);
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.22);
+}
+
 button {
   -webkit-tap-highlight-color: transparent;
 }
-button:active {
-  transform: scale(0.97);
-  transition: transform 0.1s;
+
+button:active:not(:disabled) {
+  transform: scale(0.975);
+  transition: transform 0.09s ease-out;
 }
 
-/* Animasi Slide dari Bawah (Buat Modal/Bottom Nav) */
 @keyframes slideInBottom {
-  from { transform: translateY(100%); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .animate-in {
-  animation: slideInBottom 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slideInBottom 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .slide-in-from-bottom-full {
   animation-name: slideInBottom;
 }
 
-/* Animasi Zoom In (Buat Modal) */
 @keyframes zoomInModal {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .zoom-in-95 {
-  animation: zoomInModal 0.2s ease-out forwards;
+  animation: zoomInModal 0.18s ease-out forwards;
 }

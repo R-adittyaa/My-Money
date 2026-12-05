@@ -57,7 +57,6 @@ function resolveDailyMood(params: {
   avgDailyExpense: number;
 }): MoodType {
   const { todayIncome, todayExpense, avgDailyExpense } = params;
-
   if (todayIncome === 0 && todayExpense === 0) return "neutral";
   if (todayIncome > 0 && todayExpense === 0 && todayIncome >= 250000) return "excellent";
   if (todayIncome > todayExpense && todayExpense <= Math.max(avgDailyExpense, 50000)) return "happy";
@@ -65,7 +64,6 @@ function resolveDailyMood(params: {
   if (todayExpense > todayIncome && todayIncome > 0) return "defisit";
   if (avgDailyExpense > 0 && todayExpense > avgDailyExpense * 1.25) return "boros";
   if (todayExpense > 0 && todayIncome === 0 && todayExpense >= 150000) return "boros";
-
   return "neutral";
 }
 
@@ -77,7 +75,6 @@ export default async function DashboardPage({
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const userId = session.user.id;
-
   const params = await searchParams;
   const processedCount = await processRecurring(userId);
 
@@ -239,9 +236,7 @@ export default async function DashboardPage({
     const category = (formData.get("category") as string).trim();
     const wallet = (formData.get("wallet") as string)?.trim() || "Tunai";
     const date = formData.get("date") as string;
-
     if (!id || !amount || !category) throw new Error("Data tidak lengkap");
-
     await updateTransaction(session.user.id, id, {
       date,
       amount,
@@ -259,12 +254,11 @@ export default async function DashboardPage({
   });
 
   return (
-    <main className="px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-4xl mx-auto lg:mx-0 pb-28">
+    <main className="px-4 sm:px-6 lg:px-8 py-6 space-y-5 max-w-5xl mx-auto lg:mx-0 pb-28">
       <RecurringSyncBanner processedCount={processedCount} />
-
       {budgetStatuses.length > 0 && <BudgetAlert items={budgetStatuses} />}
 
-      {/* WIDGET INSIGHT HARIAN */}
+      {/* TOP INSIGHT BANNER */}
       <DailyInsightWidget
         mood={mood}
         title={insightTitle}
@@ -272,61 +266,63 @@ export default async function DashboardPage({
         todayNet={todayNet}
       />
 
-      {/* HERO SALDO */}
-      <section
-        aria-label="Ringkasan saldo bulanan"
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-red-600 via-red-600 to-rose-800 p-5 sm:p-7 text-white shadow-[0_14px_34px_-12px_rgba(220,38,38,0.45)] ring-1 ring-white/15"
-      >
-        <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent" />
-        <div className="pointer-events-none absolute -top-12 -right-12 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
+      {/* BENTO UTAMA: HERO SALDO + 3 KARTU METRIK BERKARAKTER */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <section
+          aria-label="Ringkasan saldo bulanan"
+          className="lg:col-span-7 relative overflow-hidden rounded-3xl bg-gradient-to-br from-red-600 via-red-600 to-rose-900 p-5 sm:p-7 text-white shadow-[0_18px_40px_-14px_rgba(220,38,38,0.5)] ring-1 ring-white/15 flex flex-col justify-between"
+        >
+          <div className="pointer-events-none absolute -top-16 -right-16 h-52 w-52 rounded-full bg-amber-300/15 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-rose-950/50 blur-2xl" />
 
-        <div className="relative space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-2.5 py-1 ring-1 ring-white/15">
-              <Link
-                href={`/?month=${prevMonthStr}`}
-                aria-label="Bulan sebelumnya"
-                className="p-1 rounded-full hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition text-white/80 hover:text-white"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m15 18-6-6 6-6" />
-                </svg>
-              </Link>
-              <span className="px-1.5 text-[11px] uppercase tracking-[0.14em] font-semibold text-white/95">
-                {monthLabel}
-              </span>
-              <Link
-                href={`/?month=${nextMonthStr}`}
-                aria-label="Bulan berikutnya"
-                className="p-1 rounded-full hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition text-white/80 hover:text-white"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </Link>
+          <div className="relative space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="inline-flex items-center gap-1 rounded-full bg-black/20 px-2.5 py-1 ring-1 ring-white/15 backdrop-blur-xs">
+                <Link
+                  href={`/?month=${prevMonthStr}`}
+                  aria-label="Bulan sebelumnya"
+                  className="p-1 rounded-full hover:bg-white/20 transition text-white/85 hover:text-white"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </Link>
+                <span className="px-1.5 text-[11px] uppercase tracking-[0.16em] font-bold text-white">
+                  {monthLabel}
+                </span>
+                <Link
+                  href={`/?month=${nextMonthStr}`}
+                  aria-label="Bulan berikutnya"
+                  className="p-1 rounded-full hover:bg-white/20 transition text-white/85 hover:text-white"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </Link>
+              </div>
+
+              <ShareDashboardButton
+                balance={balance}
+                income={totalIncome}
+                expense={totalExpense}
+                monthLabel={monthLabel}
+              />
             </div>
 
-            <ShareDashboardButton
+            <BalanceDisplay
               balance={balance}
               income={totalIncome}
               expense={totalExpense}
-              monthLabel={monthLabel}
             />
           </div>
 
-          <BalanceDisplay
-            balance={balance}
-            income={totalIncome}
-            expense={totalExpense}
-          />
-
-          <div className="pt-3.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-white/85 font-medium">
+          <div className="relative pt-4 mt-5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-white/90 font-medium">
               {isCurrentMonth
                 ? `Ritme aman · ${remainingDays} hari tersisa`
                 : `Estimasi harian · ${daysInMonth} hari`}
             </span>
-            <span className="font-semibold tabular-nums bg-black/25 px-3 py-1 rounded-full ring-1 ring-white/15">
+            <span className="font-bold tabular-nums bg-black/30 px-3 py-1 rounded-full ring-1 ring-white/15 text-amber-200">
               {balance > 0
                 ? `~${formatRupiah(safeDailyAllowance)} / hari`
                 : isCurrentMonth && totalExpense > 0
@@ -334,108 +330,128 @@ export default async function DashboardPage({
                 : "Saldo belum positif"}
             </span>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* METRIK CEPAT + PERBANDINGAN BULAN LALU */}
-      <section aria-label="Metrik utama bulan ini" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex sm:flex-col items-center sm:items-start justify-between gap-2">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Rata-rata / hari
-          </p>
-          <div className="flex items-baseline gap-2">
-            <p className="text-base font-bold tracking-tight tabular-nums text-gray-900 dark:text-gray-100">
-              {formatRupiah(Math.round(avgDailyExpense))}
-            </p>
+        {/* BENTO KANAN: 3 BLOK METRIK TAJAM */}
+        <section
+          aria-label="Metrik utama bulan ini"
+          className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3"
+        >
+          <div className="rounded-2xl bg-zinc-950 text-white border border-zinc-800 p-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+                Rata-rata / Hari
+              </p>
+              <p className="text-lg font-extrabold tracking-tight tabular-nums mt-1">
+                {formatRupiah(Math.round(avgDailyExpense))}
+              </p>
+            </div>
             {expenseDeltaPct !== null && (
               <span
-                className={`text-[11px] font-semibold tabular-nums ${
+                className={`rounded-lg px-2.5 py-1 text-xs font-bold tabular-nums ${
                   expenseDeltaPct <= 0
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-red-600 dark:text-red-400"
+                    ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                    : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
                 }`}
               >
                 {expenseDeltaPct > 0 ? `+${expenseDeltaPct}%` : `${expenseDeltaPct}%`}
               </span>
             )}
           </div>
-        </div>
 
-        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex sm:flex-col items-center sm:items-start justify-between gap-2">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Transaksi
-          </p>
-          <p className="text-base font-bold tracking-tight tabular-nums text-gray-900 dark:text-gray-100">
-            {monthTransactions.length}x
-          </p>
-        </div>
-
-        <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex sm:flex-col items-center sm:items-start justify-between gap-2">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Rasio hemat
-          </p>
-          <p
-            className={`text-base font-bold tracking-tight tabular-nums ${
-              savingsRate >= 20
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-red-600 dark:text-red-400"
-            }`}
-          >
-            {savingsRate}%
-          </p>
-        </div>
-      </section>
-
-      {budgetStatuses.length > 0 && <BudgetProgress items={budgetStatuses} />}
-
-      {expenseByCategory.length > 0 && (
-        <section
-          aria-label="Rincian pengeluaran"
-          className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="w-1 h-4 bg-red-600 rounded-full" />
-              <h2 className="font-semibold text-sm tracking-tight">Pengeluaran</h2>
+          <div className="rounded-2xl bg-white dark:bg-zinc-900 border-l-4 border-l-red-600 border border-zinc-200/90 dark:border-zinc-800 p-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
+                Frekuensi Catat
+              </p>
+              <p className="text-lg font-extrabold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-100 mt-1">
+                {monthTransactions.length} Transaksi
+              </p>
             </div>
             <Link
-              href="/statistik"
-              className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded"
+              href="/transaksi"
+              className="rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-red-600 hover:text-white transition"
             >
-              Lihat detail →
+              + Catat
             </Link>
           </div>
 
-          {topCategory && (
-            <Link
-              href={`/statistik/kategori/${slugifyCategory(topCategory.name)}`}
-              className="group flex items-center justify-between gap-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-700/70 px-3.5 py-2.5 text-xs hover:border-red-500/60 hover:bg-red-50/50 dark:hover:bg-red-950/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-sm">{categoryIcon(topCategory.name)}</span>
-                <span className="truncate text-gray-700 dark:text-gray-200">
-                  Terbesar: <strong className="font-semibold">{topCategory.name}</strong>{" "}
-                  <span className="tabular-nums text-gray-500 dark:text-gray-400">
-                    ({topCategoryPct}%)
-                  </span>
-                </span>
-              </div>
-              <span className="font-semibold tabular-nums text-red-600 dark:text-red-400 shrink-0 group-hover:translate-x-0.5 transition-transform">
-                {formatRupiah(topCategory.value)} →
-              </span>
-            </Link>
-          )}
-
-          <ChartKlien data={expenseByCategory} type="expense" />
+          <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/25 border border-amber-300/80 dark:border-amber-800/70 p-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-800 dark:text-amber-300">
+                Rasio Hemat
+              </p>
+              <p
+                className={`text-xl font-black tracking-tight tabular-nums mt-0.5 ${
+                  savingsRate >= 20
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-rose-700 dark:text-rose-400"
+                }`}
+              >
+                {savingsRate}%
+              </p>
+            </div>
+            <span className="text-[11px] font-semibold text-amber-900/75 dark:text-amber-200/75 text-right">
+              {savingsRate >= 20 ? "Sehat & Terjaga" : "Perlu Dijaga"}
+            </span>
+          </div>
         </section>
-      )}
+      </div>
+
+      {budgetStatuses.length > 0 && <BudgetProgress items={budgetStatuses} />}
+
+      {/* BENTO ANALITIK: PENGELUARAN KATEGORI + RADAR BOCOR HALUS */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {expenseByCategory.length > 0 && (
+          <section
+            aria-label="Rincian pengeluaran"
+            className="lg:col-span-7 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="w-1.5 h-5 bg-red-600 rounded-full" />
+                <h2 className="font-bold text-sm sm:text-base tracking-tight">
+                  Pengeluaran per Kategori
+                </h2>
+              </div>
+              <Link
+                href="/statistik"
+                className="text-xs font-semibold text-red-600 dark:text-red-400 hover:underline"
+              >
+                Statistik →
+              </Link>
+            </div>
+
+            {topCategory && (
+              <Link
+                href={`/statistik/kategori/${slugifyCategory(topCategory.name)}`}
+                className="group flex items-center justify-between gap-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-zinc-800 px-3.5 py-2.5 text-xs hover:border-red-500 transition"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="text-base">{categoryIcon(topCategory.name)}</span>
+                  <span className="truncate text-zinc-700 dark:text-zinc-200">
+                    Puncak: <strong className="font-bold">{topCategory.name}</strong>{" "}
+                    <span className="tabular-nums text-zinc-500">({topCategoryPct}%)</span>
+                  </span>
+                </div>
+                <span className="font-bold tabular-nums text-red-600 dark:text-red-400 shrink-0">
+                  {formatRupiah(topCategory.value)} →
+                </span>
+              </Link>
+            )}
+
+            <ChartKlien data={expenseByCategory} type="expense" />
+          </section>
+        )}
+
+        <div className={expenseByCategory.length > 0 ? "lg:col-span-5" : "lg:col-span-12"}>
+          <BocorHalusRadar transactions={all} />
+        </div>
+      </div>
 
       {monthTransactions.length > 0 && (
         <DailySparkline points={dailyCashflow} monthLabel={monthLabel} />
       )}
-
-      {/* BOCOR HALUS RADAR */}
-      <BocorHalusRadar transactions={all} />
 
       <GoalsDebtsPulse
         goals={goals as Record<string, unknown>[]}
@@ -445,30 +461,32 @@ export default async function DashboardPage({
       <section aria-label="Transaksi terbaru" className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-1 h-4 bg-red-600 rounded-full" />
-            <h2 className="font-semibold text-sm tracking-tight">Transaksi Terbaru</h2>
+            <span className="w-1.5 h-5 bg-red-600 rounded-full" />
+            <h2 className="font-bold text-sm sm:text-base tracking-tight">
+              Transaksi Terbaru
+            </h2>
           </div>
           <Link
             href="/transaksi"
-            className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded"
+            className="text-xs font-semibold text-red-600 dark:text-red-400 hover:underline"
           >
             Lihat semua →
           </Link>
         </div>
 
         {recentTransactions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/50 py-12 px-4 text-center space-y-2">
+          <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/50 py-12 px-4 text-center space-y-2">
             <p className="text-3xl" aria-hidden="true">📝</p>
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
               Belum ada transaksi tercatat
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Catat pemasukan atau pengeluaran pertamamu untuk mulai memantau arus kas.
             </p>
             <div className="pt-2">
               <Link
                 href="/transaksi"
-                className="inline-flex items-center justify-center text-xs bg-red-600 hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 text-white font-semibold px-4 py-2.5 rounded-xl transition"
+                className="inline-flex items-center justify-center text-xs bg-red-600 hover:bg-red-700 text-white font-semibold px-4 py-2.5 rounded-xl transition"
               >
                 + Tambah Transaksi
               </Link>
@@ -483,7 +501,6 @@ export default async function DashboardPage({
         )}
       </section>
 
-      {/* TOMBOL CATAT KILAT (CTRL+K) */}
       <QuickTransactionFAB categories={categories} wallets={wallets} />
     </main>
   );

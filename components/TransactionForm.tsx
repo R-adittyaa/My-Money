@@ -17,6 +17,7 @@ import WalletModal from "./WalletModal";
 type Category = { id: string; name: string; type: "income" | "expense" | "both" };
 type Wallet = { id: string; name: string };
 type Operator = "+" | "-" | "×" | "÷";
+type ToolTab = "none" | "patterns" | "split" | "keypad";
 
 export type QuickPatternTemplate = {
   id: string;
@@ -148,7 +149,7 @@ function SubmitButton({ disabled }: { disabled: boolean }) {
     <button
       type="submit"
       disabled={pending || disabled}
-      className="w-full bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-700 hover:to-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 text-white font-semibold py-2.5 rounded-xl transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center cursor-pointer"
+      className="w-full bg-zinc-950 hover:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 text-white font-bold py-3 rounded-xl transition shadow-sm disabled:opacity-45 disabled:cursor-not-allowed flex justify-center items-center cursor-pointer text-sm tracking-tight"
     >
       {pending ? "Menyimpan..." : "Simpan Transaksi"}
     </button>
@@ -179,7 +180,6 @@ export default function TransactionForm({
 
   const [currentDate, setCurrentDate] = useState(() => getInitialDateTime().date);
   const [currentTime, setCurrentTime] = useState(() => getInitialDateTime().time);
-
   const [selectedType, setSelectedType] = useState<"expense" | "income">("expense");
   const [notesValue, setNotesValue] = useState<string>("");
   const [locationValue, setLocationValue] = useState<string>("");
@@ -188,21 +188,20 @@ export default function TransactionForm({
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
 
-  // Keypad & mini calculator state
-  const [showKeypad, setShowKeypad] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<ToolTab>("none");
+  const showKeypad = activeTab === "keypad";
+  const showSplitPanel = activeTab === "split";
+
   const [calcCurrentStr, setCalcCurrentStr] = useState<string>("0");
   const [accumulator, setAccumulator] = useState<number | null>(null);
   const [operator, setOperator] = useState<Operator | null>(null);
   const [waitingForOperand, setWaitingForOperand] = useState<boolean>(false);
 
-  // Split / Patungan & Ongkir / Diskon state (#1)
-  const [showSplitPanel, setShowSplitPanel] = useState<boolean>(false);
   const [splitPeople, setSplitPeople] = useState<number>(1);
   const [extraFee, setExtraFee] = useState<string>("");
   const [discountAmount, setDiscountAmount] = useState<string>("");
   const [splitShareFee, setSplitShareFee] = useState<boolean>(true);
 
-  // Smart Templates state (#4)
   const [smartTemplates, setSmartTemplates] = useState<QuickPatternTemplate[]>(
     DEFAULT_TEMPLATES
   );
@@ -377,22 +376,23 @@ export default function TransactionForm({
     });
   }
 
-  function setKeypadMode(active: boolean) {
-    setShowKeypad(active);
+  function selectToolTab(nextTab: ToolTab) {
+    const resolved = activeTab === nextTab ? "none" : nextTab;
+    setActiveTab(resolved);
+
     const visibleInput = getVisibleAmountInput();
     const hiddenInput = getHiddenAmountInput();
+    const keypadActive = resolved === "keypad";
 
     if (visibleInput) {
-      visibleInput.readOnly = active;
-      visibleInput.inputMode = active ? "none" : "numeric";
-      if (active) {
+      visibleInput.readOnly = keypadActive;
+      visibleInput.inputMode = keypadActive ? "none" : "numeric";
+      if (keypadActive) {
         visibleInput.blur();
-      } else {
-        requestAnimationFrame(() => visibleInput.focus());
       }
     }
 
-    if (active) {
+    if (keypadActive) {
       const currentNum = Number(hiddenInput?.value || 0);
       setCalcCurrentStr(sanitizeDigits(String(currentNum)));
       setAccumulator(null);
@@ -571,8 +571,7 @@ export default function TransactionForm({
     setLocationValue("");
     setSelectedCategory("");
     setSelectedWallet("");
-    setShowKeypad(false);
-    setShowSplitPanel(false);
+    setActiveTab("none");
     setSplitPeople(1);
     setExtraFee("");
     setDiscountAmount("");
@@ -643,16 +642,16 @@ export default function TransactionForm({
     return (
       <div
         aria-hidden="true"
-        className="h-96 bg-gray-100 dark:bg-gray-800/80 rounded-2xl animate-pulse"
+        className="h-96 bg-zinc-100 dark:bg-zinc-900 rounded-2xl animate-pulse"
       />
     );
   }
 
   const numBtnClass =
-    "h-11 rounded-xl border border-gray-200/90 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-bold text-sm tabular-nums hover:bg-gray-50 dark:hover:bg-gray-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer select-none";
+    "h-11 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-100 font-bold text-sm tabular-nums hover:border-red-500 transition cursor-pointer select-none";
 
   const opBtnClass =
-    "h-11 rounded-xl border border-gray-200/90 dark:border-gray-800 bg-gray-100/90 dark:bg-gray-800/90 text-gray-800 dark:text-gray-200 font-bold text-sm hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer select-none";
+    "h-11 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-bold text-sm hover:border-red-500 hover:text-red-600 transition cursor-pointer select-none";
 
   return (
     <>
@@ -660,41 +659,82 @@ export default function TransactionForm({
         key={formKey}
         ref={formRef}
         action={onSubmit}
-        className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800/90 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4"
+        className="rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] space-y-4"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="w-1 h-4 bg-red-600 rounded-full" />
-            <h2 className="font-semibold text-sm tracking-tight">Tambah Transaksi</h2>
+            <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
+            <h2 className="font-bold text-base tracking-tight">Console Transaksi</h2>
           </div>
-          <span className="text-[11px] text-gray-400 dark:text-gray-500">
-            * Wajib diisi
-          </span>
+          <span className="text-[11px] font-medium text-zinc-400">* Wajib</span>
         </div>
 
-        {/* Pola Cepat / Smart Template (#4) */}
-        {smartTemplates.length > 0 && (
-          <div className="space-y-1.5">
+        {/* COMMAND TAB STRIP */}
+        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-zinc-100 dark:bg-zinc-950 p-1 border border-zinc-200/70 dark:border-zinc-800">
+          <button
+            type="button"
+            onClick={() => selectToolTab("patterns")}
+            className={`rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+              activeTab === "patterns"
+                ? "bg-zinc-950 dark:bg-red-600 text-white shadow-2xs"
+                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
+            }`}
+          >
+            Pola Cepat ({smartTemplates.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => selectToolTab("split")}
+            className={`rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+              activeTab === "split" || splitPeople > 1
+                ? "bg-amber-600 text-white shadow-2xs"
+                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
+            }`}
+          >
+            {splitPeople > 1 ? `Split 1/${splitPeople}` : "Patungan"}
+          </button>
+          <button
+            type="button"
+            onClick={() => selectToolTab("keypad")}
+            className={`rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+              activeTab === "keypad"
+                ? "bg-red-600 text-white shadow-2xs"
+                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
+            }`}
+          >
+            Keypad & Calc
+          </button>
+        </div>
+
+        {activeTab === "patterns" && smartTemplates.length > 0 && (
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/60 p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Pola Cepat
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                Klik 1x buat isi form
               </span>
-              <span className="text-[10px] text-gray-400 dark:text-gray-500">
-                1 klik isi otomatis
-              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab("none")}
+                className="text-[10px] font-semibold text-zinc-400 hover:text-zinc-700 cursor-pointer"
+              >
+                Tutup
+              </button>
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <div className="grid grid-cols-2 gap-1.5">
               {smartTemplates.map((tpl) => (
                 <button
                   key={tpl.id}
                   type="button"
-                  onClick={() => applyTemplate(tpl)}
-                  className="shrink-0 rounded-xl border border-gray-200/90 dark:border-gray-800 bg-gray-50/90 dark:bg-gray-800/70 hover:border-red-500 hover:bg-red-50/50 dark:hover:bg-red-950/20 px-2.5 py-1.5 text-left transition cursor-pointer"
+                  onClick={() => {
+                    applyTemplate(tpl);
+                    setActiveTab("none");
+                  }}
+                  className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-red-500 px-3 py-2 text-left transition cursor-pointer"
                 >
-                  <span className="block text-[11px] font-semibold text-gray-800 dark:text-gray-100 truncate max-w-[130px]">
+                  <span className="block text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
                     {tpl.label}
                   </span>
-                  <span className="block text-[10px] text-gray-500 dark:text-gray-400 tabular-nums">
+                  <span className="block text-[11px] text-zinc-500 tabular-nums">
                     {tpl.type === "income" ? "+" : "-"}Rp {tpl.amount.toLocaleString("id-ID")}
                   </span>
                 </button>
@@ -703,108 +743,181 @@ export default function TransactionForm({
           </div>
         )}
 
-        {/* Date & Time */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div>
-            <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
-              Tanggal <span className="text-red-500">*</span>
-            </label>
-            <input
-              name="date"
-              type="date"
-              required
-              value={currentDate}
-              onChange={(e) => setCurrentDate(e.target.value)}
-              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500 transition"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
-              Jam <span className="text-red-500">*</span>
-            </label>
-            <input
-              name="time"
-              type="time"
-              required
-              value={currentTime}
-              onChange={(e) => setCurrentTime(e.target.value)}
-              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500 transition"
-            />
-          </div>
-        </div>
-
-        {/* Tipe */}
-        <div>
-          <span className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
-            Tipe <span className="text-red-500">*</span>
-          </span>
-          <input type="hidden" name="type" value={selectedType} />
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 dark:bg-gray-800/80 p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedType("expense");
-                setSelectedCategory("");
-              }}
-              className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
-                selectedType === "expense"
-                  ? "bg-red-600 text-white shadow-xs"
-                  : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
-              }`}
-            >
-              ↓ Keluar
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedType("income");
-                setSelectedCategory("");
-              }}
-              className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-                selectedType === "income"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
-              }`}
-            >
-              ↑ Masuk
-            </button>
-          </div>
-        </div>
-
-        {/* Nominal + Preset Cepat + Toggle Keypad/Kalkulator & Split/Ongkir/Diskon */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <label className="text-xs font-medium text-gray-600 dark:text-gray-300">
-              Nominal <span className="text-red-500">*</span>
-            </label>
-            <div className="flex items-center gap-1.5">
+        {showSplitPanel && (
+          <div className="rounded-2xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/20 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                  Patungan & Penyesuaian Struk
+                </p>
+                <p className="text-xs text-amber-950 dark:text-amber-100 tabular-nums">
+                  Bagianmu: <strong>Rp {computedPersonalShare.toLocaleString("id-ID")}</strong>
+                </p>
+              </div>
               <button
                 type="button"
-                aria-expanded={showSplitPanel}
-                aria-pressed={showSplitPanel}
-                onClick={() => setShowSplitPanel((prev) => !prev)}
-                className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer ${
-                  showSplitPanel || splitPeople > 1
-                    ? "border-amber-500 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
-                    : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 text-gray-700 dark:text-gray-200 hover:border-amber-500 hover:text-amber-700 dark:hover:text-amber-300"
-                }`}
+                onClick={handleApplySplitToNotes}
+                className="rounded-lg bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer"
               >
-                {splitPeople > 1 ? `Patungan 1/${splitPeople}` : "Patungan & Diskon"}
-              </button>
-              <button
-                type="button"
-                aria-expanded={showKeypad}
-                aria-pressed={showKeypad}
-                onClick={() => setKeypadMode(!showKeypad)}
-                className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer ${
-                  showKeypad
-                    ? "border-red-500 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300"
-                    : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 text-gray-700 dark:text-gray-200 hover:border-red-500 hover:text-red-600 dark:hover:text-red-400"
-                }`}
-              >
-                {showKeypad ? "Mode Keyboard HP" : "Keypad & Kalkulator"}
+                + Catatan
               </button>
             </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSplitPeople(1);
+                  applySubtotalWithAdjustments(activeSubtotalForSplit, 1);
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                  splitPeople === 1
+                    ? "bg-amber-700 text-white border-amber-700"
+                    : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700"
+                }`}
+              >
+                Sendiri
+              </button>
+              {SPLIT_CHOICES.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  onClick={() => {
+                    setSplitPeople(count);
+                    applySubtotalWithAdjustments(activeSubtotalForSplit, count);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border tabular-nums transition cursor-pointer ${
+                    splitPeople === count
+                      ? "bg-amber-700 text-white border-amber-700"
+                      : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700"
+                  }`}
+                >
+                  ÷{count} Orang
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 block mb-1">
+                  Ongkir / Admin (+)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={extraFee}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "");
+                    setExtraFee(digits);
+                    applySubtotalWithAdjustments(
+                      activeSubtotalForSplit,
+                      splitPeople,
+                      digits,
+                      discountAmount,
+                      splitShareFee
+                    );
+                  }}
+                  placeholder="0"
+                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/70 px-2.5 py-1.5 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 block mb-1">
+                  Diskon / Voucher (-)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={discountAmount}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "");
+                    setDiscountAmount(digits);
+                    applySubtotalWithAdjustments(
+                      activeSubtotalForSplit,
+                      splitPeople,
+                      extraFee,
+                      digits,
+                      splitShareFee
+                    );
+                  }}
+                  placeholder="0"
+                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/70 px-2.5 py-1.5 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+            </div>
+
+            {splitPeople > 1 && (
+              <label className="flex items-center gap-2 text-[11px] text-zinc-700 dark:text-zinc-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={splitShareFee}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setSplitShareFee(checked);
+                    applySubtotalWithAdjustments(
+                      activeSubtotalForSplit,
+                      splitPeople,
+                      extraFee,
+                      discountAmount,
+                      checked
+                    );
+                  }}
+                  className="rounded border-zinc-300 text-amber-700 focus:ring-amber-500"
+                />
+                <span>Bagi rata ongkir & diskon ke {splitPeople} orang</span>
+              </label>
+            )}
+          </div>
+        )}
+
+        {/* TIPE TRANSAKSI */}
+        <input type="hidden" name="type" value={selectedType} />
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-100 dark:bg-zinc-950 p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedType("expense");
+              setSelectedCategory("");
+            }}
+            className={`rounded-xl py-2 text-xs font-bold transition cursor-pointer ${
+              selectedType === "expense"
+                ? "bg-red-600 text-white shadow-2xs"
+                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
+            }`}
+          >
+            ↓ Keluar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedType("income");
+              setSelectedCategory("");
+            }}
+            className={`rounded-xl py-2 text-xs font-bold transition cursor-pointer ${
+              selectedType === "income"
+                ? "bg-emerald-600 text-white shadow-2xs"
+                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
+            }`}
+          >
+            ↑ Masuk
+          </button>
+        </div>
+
+        {/* NOMINAL + PRESET + KEYPAD */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+              Nominal <span className="text-red-500">*</span>
+            </label>
+            {showKeypad && (
+              <button
+                type="button"
+                onClick={() => selectToolTab("none")}
+                className="text-[11px] font-semibold text-red-600 dark:text-red-400 cursor-pointer"
+              >
+                Pakai Keyboard HP
+              </button>
+            )}
           </div>
 
           <div
@@ -814,7 +927,7 @@ export default function TransactionForm({
               getVisibleAmountInput()?.blur();
             }}
             onClick={() => {
-              if (!showKeypad) setKeypadMode(true);
+              if (!showKeypad) selectToolTab("keypad");
             }}
           >
             <AmountInput name="amount" required autoFocus={false} />
@@ -826,7 +939,7 @@ export default function TransactionForm({
                 key={preset}
                 type="button"
                 onClick={() => applyPresetAmount(preset)}
-                className="px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700 text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:border-red-500 hover:text-red-600 dark:hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition tabular-nums cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:border-red-500 transition tabular-nums cursor-pointer"
               >
                 +Rp {preset.toLocaleString("id-ID")}
               </button>
@@ -834,266 +947,57 @@ export default function TransactionForm({
             <button
               type="button"
               onClick={() => applyPresetAmount(0, true)}
-              className="px-2 py-1 rounded-lg text-[11px] font-medium text-gray-500 hover:text-red-600 dark:hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer"
+              className="px-2 py-1 rounded-lg text-[11px] font-medium text-zinc-500 hover:text-red-600 transition cursor-pointer"
             >
               Reset
             </button>
           </div>
 
-          {showSplitPanel && (
-            <div className="rounded-2xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                    Patungan & Penyesuaian Struk
-                  </p>
-                  <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80 tabular-nums">
-                    Bagianmu: <strong>Rp {computedPersonalShare.toLocaleString("id-ID")}</strong>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleApplySplitToNotes}
-                  className="rounded-lg bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 transition cursor-pointer"
-                >
-                  + Catatan
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSplitPeople(1);
-                    applySubtotalWithAdjustments(activeSubtotalForSplit, 1);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
-                    splitPeople === 1
-                      ? "bg-amber-700 text-white border-amber-700"
-                      : "bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700"
-                  }`}
-                >
-                  Sendiri
-                </button>
-                {SPLIT_CHOICES.map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => {
-                      setSplitPeople(count);
-                      applySubtotalWithAdjustments(activeSubtotalForSplit, count);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border tabular-nums transition cursor-pointer ${
-                      splitPeople === count
-                        ? "bg-amber-700 text-white border-amber-700"
-                        : "bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700"
-                    }`}
-                  >
-                    ÷{count} Orang
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-medium text-gray-700 dark:text-gray-300 block mb-1">
-                    Ongkir / Admin (+)
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={extraFee}
-                    onChange={(e) => {
-                      const digits = e.target.value.replace(/\D/g, "");
-                      setExtraFee(digits);
-                      applySubtotalWithAdjustments(
-                        activeSubtotalForSplit,
-                        splitPeople,
-                        digits,
-                        discountAmount,
-                        splitShareFee
-                      );
-                    }}
-                    placeholder="0"
-                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/70 px-2.5 py-1.5 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-medium text-gray-700 dark:text-gray-300 block mb-1">
-                    Diskon / Voucher (-)
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={discountAmount}
-                    onChange={(e) => {
-                      const digits = e.target.value.replace(/\D/g, "");
-                      setDiscountAmount(digits);
-                      applySubtotalWithAdjustments(
-                        activeSubtotalForSplit,
-                        splitPeople,
-                        extraFee,
-                        digits,
-                        splitShareFee
-                      );
-                    }}
-                    placeholder="0"
-                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/70 px-2.5 py-1.5 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-              </div>
-
-              {splitPeople > 1 && (
-                <label className="flex items-center gap-2 text-[11px] text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={splitShareFee}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setSplitShareFee(checked);
-                      applySubtotalWithAdjustments(
-                        activeSubtotalForSplit,
-                        splitPeople,
-                        extraFee,
-                        discountAmount,
-                        checked
-                      );
-                    }}
-                    className="rounded border-gray-300 text-amber-700 focus:ring-amber-500"
-                  />
-                  <span>Bagi rata ongkir & diskon ke {splitPeople} orang</span>
-                </label>
-              )}
-            </div>
-          )}
-
           {showKeypad && (
             <div
               data-no-swipe="true"
-              className="rounded-2xl border border-gray-200/90 dark:border-gray-800 bg-gray-50/90 dark:bg-gray-950/70 p-2.5 space-y-2 select-none"
+              className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/80 p-2.5 space-y-2 select-none"
             >
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 px-3 py-1.5">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-3 py-1.5">
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-red-600">
                     Kalkulator Mini
                   </p>
-                  <p className="text-[11px] font-mono text-gray-600 dark:text-gray-300 truncate tabular-nums">
+                  <p className="text-[11px] font-mono text-zinc-600 dark:text-zinc-300 truncate tabular-nums">
                     {expressionText
                       ? `${expressionText} =`
                       : `Angka: ${Number(calcCurrentStr).toLocaleString("id-ID")}`}
                   </p>
                 </div>
-                <span className="text-xs font-bold text-gray-900 dark:text-gray-100 tabular-nums shrink-0">
+                <span className="text-xs font-bold tabular-nums shrink-0">
                   Rp {calcPreview.toLocaleString("id-ID")}
                 </span>
               </div>
 
               <div className="grid grid-cols-4 gap-1.5">
-                <button type="button" onClick={() => handleKeypadDigit("7")} className={numBtnClass}>
-                  7
-                </button>
-                <button type="button" onClick={() => handleKeypadDigit("8")} className={numBtnClass}>
-                  8
-                </button>
-                <button type="button" onClick={() => handleKeypadDigit("9")} className={numBtnClass}>
-                  9
-                </button>
-                <button
-                  type="button"
-                  aria-label="Bagi"
-                  onClick={() => handleKeypadOperator("÷")}
-                  className={`${opBtnClass} ${
-                    operator === "÷" ? "ring-2 ring-red-500 text-red-600 dark:text-red-400" : ""
-                  }`}
-                >
-                  ÷
-                </button>
+                <button type="button" onClick={() => handleKeypadDigit("7")} className={numBtnClass}>7</button>
+                <button type="button" onClick={() => handleKeypadDigit("8")} className={numBtnClass}>8</button>
+                <button type="button" onClick={() => handleKeypadDigit("9")} className={numBtnClass}>9</button>
+                <button type="button" aria-label="Bagi" onClick={() => handleKeypadOperator("÷")} className={opBtnClass}>÷</button>
 
-                <button type="button" onClick={() => handleKeypadDigit("4")} className={numBtnClass}>
-                  4
-                </button>
-                <button type="button" onClick={() => handleKeypadDigit("5")} className={numBtnClass}>
-                  5
-                </button>
-                <button type="button" onClick={() => handleKeypadDigit("6")} className={numBtnClass}>
-                  6
-                </button>
-                <button
-                  type="button"
-                  aria-label="Kali"
-                  onClick={() => handleKeypadOperator("×")}
-                  className={`${opBtnClass} ${
-                    operator === "×" ? "ring-2 ring-red-500 text-red-600 dark:text-red-400" : ""
-                  }`}
-                >
-                  ×
-                </button>
+                <button type="button" onClick={() => handleKeypadDigit("4")} className={numBtnClass}>4</button>
+                <button type="button" onClick={() => handleKeypadDigit("5")} className={numBtnClass}>5</button>
+                <button type="button" onClick={() => handleKeypadDigit("6")} className={numBtnClass}>6</button>
+                <button type="button" aria-label="Kali" onClick={() => handleKeypadOperator("×")} className={opBtnClass}>×</button>
 
-                <button type="button" onClick={() => handleKeypadDigit("1")} className={numBtnClass}>
-                  1
-                </button>
-                <button type="button" onClick={() => handleKeypadDigit("2")} className={numBtnClass}>
-                  2
-                </button>
-                <button type="button" onClick={() => handleKeypadDigit("3")} className={numBtnClass}>
-                  3
-                </button>
-                <button
-                  type="button"
-                  aria-label="Kurang"
-                  onClick={() => handleKeypadOperator("-")}
-                  className={`${opBtnClass} ${
-                    operator === "-" ? "ring-2 ring-red-500 text-red-600 dark:text-red-400" : ""
-                  }`}
-                >
-                  −
-                </button>
+                <button type="button" onClick={() => handleKeypadDigit("1")} className={numBtnClass}>1</button>
+                <button type="button" onClick={() => handleKeypadDigit("2")} className={numBtnClass}>2</button>
+                <button type="button" onClick={() => handleKeypadDigit("3")} className={numBtnClass}>3</button>
+                <button type="button" aria-label="Kurang" onClick={() => handleKeypadOperator("-")} className={opBtnClass}>−</button>
 
-                <button type="button" onClick={() => handleKeypadDigit("0")} className={numBtnClass}>
-                  0
-                </button>
-                <button type="button" onClick={() => handleKeypadDigit("00")} className={numBtnClass}>
-                  00
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleKeypadDigit("000")}
-                  className={`${numBtnClass} text-red-600 dark:text-red-400`}
-                >
-                  000
-                </button>
-                <button
-                  type="button"
-                  aria-label="Tambah"
-                  onClick={() => handleKeypadOperator("+")}
-                  className={`${opBtnClass} ${
-                    operator === "+" ? "ring-2 ring-red-500 text-red-600 dark:text-red-400" : ""
-                  }`}
-                >
-                  +
-                </button>
+                <button type="button" onClick={() => handleKeypadDigit("0")} className={numBtnClass}>0</button>
+                <button type="button" onClick={() => handleKeypadDigit("00")} className={numBtnClass}>00</button>
+                <button type="button" onClick={() => handleKeypadDigit("000")} className={`${numBtnClass} text-red-600`}>000</button>
+                <button type="button" aria-label="Tambah" onClick={() => handleKeypadOperator("+")} className={opBtnClass}>+</button>
 
-                <button
-                  type="button"
-                  onClick={() => applyPresetAmount(0, true)}
-                  className="h-10 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer"
-                >
-                  C
-                </button>
-                <button
-                  type="button"
-                  aria-label="Hapus satu digit"
-                  onClick={handleKeypadBackspace}
-                  className="h-10 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-sm font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer"
-                >
-                  ⌫
-                </button>
-                <button
-                  type="button"
-                  disabled={!operator}
-                  onClick={handleKeypadEquals}
-                  className="col-span-2 h-10 rounded-xl bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 disabled:opacity-40 text-xs font-bold tracking-tight hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 transition cursor-pointer disabled:cursor-not-allowed"
-                >
+                <button type="button" onClick={() => applyPresetAmount(0, true)} className="h-10 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold text-zinc-600 cursor-pointer">C</button>
+                <button type="button" aria-label="Hapus satu digit" onClick={handleKeypadBackspace} className="h-10 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm font-bold cursor-pointer">⌫</button>
+                <button type="button" disabled={!operator} onClick={handleKeypadEquals} className="col-span-2 h-10 rounded-xl bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 disabled:opacity-40 text-xs font-bold cursor-pointer disabled:cursor-not-allowed">
                   {operator ? "= Hitung Hasil" : "Kalkulator (+ − × ÷)"}
                 </button>
               </div>
@@ -1101,87 +1005,118 @@ export default function TransactionForm({
           )}
         </div>
 
-        {/* Kategori + Saran Otomatis */}
-        <div>
-          <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
-            Kategori <span className="text-red-500">*</span>
-          </label>
-          <input type="hidden" name="category" value={selectedCategory} />
-          <button
-            type="button"
-            onClick={() => setIsCategoryModalOpen(true)}
-            className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-left flex justify-between items-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
-              selectedCategory
-                ? "border-red-500 bg-red-50/80 dark:bg-red-950/25 text-red-700 dark:text-red-300 font-medium"
-                : "border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-500 dark:text-gray-400 hover:border-gray-400"
-            }`}
-          >
-            <span>{selectedCategory || "Pilih Kategori..."}</span>
-            <span className="text-xs opacity-60">▼</span>
-          </button>
+        {/* KATEGORI & DOMPET */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 block">
+              Kategori <span className="text-red-500">*</span>
+            </label>
+            <input type="hidden" name="category" value={selectedCategory} />
+            <button
+              type="button"
+              onClick={() => setIsCategoryModalOpen(true)}
+              className={`w-full rounded-xl border px-3 py-2.5 text-xs text-left flex justify-between items-center transition cursor-pointer ${
+                selectedCategory
+                  ? "border-red-500 bg-red-50/70 dark:bg-red-950/25 text-red-700 dark:text-red-300 font-semibold"
+                  : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 text-zinc-500"
+              }`}
+            >
+              <span className="truncate">{selectedCategory || "Pilih Kategori..."}</span>
+              <span className="text-[10px] opacity-60">▼</span>
+            </button>
+          </div>
 
-          {suggestedCategoryName && selectedCategory !== suggestedCategoryName && (
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-3 py-2 text-xs">
-              <span className="text-amber-900 dark:text-amber-200 truncate">
-                Saran kategori: <strong>{suggestedCategoryName}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory(suggestedCategoryName)}
-                className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 text-white text-[11px] font-semibold shrink-0 transition cursor-pointer"
-              >
-                Pakai
-              </button>
-            </div>
-          )}
+          <div>
+            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 block">
+              Sumber Dana <span className="text-red-500">*</span>
+            </label>
+            <input type="hidden" name="wallet" value={selectedWallet} />
+            <button
+              type="button"
+              onClick={() => setIsWalletModalOpen(true)}
+              className={`w-full rounded-xl border px-3 py-2.5 text-xs text-left flex justify-between items-center transition cursor-pointer ${
+                selectedWallet
+                  ? "border-red-500 bg-red-50/70 dark:bg-red-950/25 text-red-700 dark:text-red-300 font-semibold"
+                  : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 text-zinc-500"
+              }`}
+            >
+              <span className="truncate">{selectedWallet || "Pilih Dompet..."}</span>
+              <span className="text-[10px] opacity-60">▼</span>
+            </button>
+          </div>
         </div>
 
-        {/* Sumber Dana */}
-        <div>
-          <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
-            Sumber Dana <span className="text-red-500">*</span>
-          </label>
-          <input type="hidden" name="wallet" value={selectedWallet} />
-          <button
-            type="button"
-            onClick={() => setIsWalletModalOpen(true)}
-            className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-left flex justify-between items-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
-              selectedWallet
-                ? "border-red-500 bg-red-50/80 dark:bg-red-950/25 text-red-700 dark:text-red-300 font-medium"
-                : "border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-500 dark:text-gray-400 hover:border-gray-400"
-            }`}
-          >
-            <span>{selectedWallet || "Pilih Dompet..."}</span>
-            <span className="text-xs opacity-60">▼</span>
-          </button>
+        {suggestedCategoryName && selectedCategory !== suggestedCategoryName && (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-3 py-2 text-xs">
+            <span className="text-amber-900 dark:text-amber-200 truncate">
+              Saran kategori: <strong>{suggestedCategoryName}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedCategory(suggestedCategoryName)}
+              className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+            >
+              Pakai
+            </button>
+          </div>
+        )}
+
+        {/* CATATAN & LOKASI */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 block">
+              Catatan
+            </label>
+            <input
+              name="notes"
+              value={notesValue}
+              onChange={(e) => setNotesValue(e.target.value)}
+              placeholder="Misal: Makan siang"
+              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 block">
+              Lokasi
+            </label>
+            <input
+              name="location"
+              value={locationValue}
+              onChange={(e) => setLocationValue(e.target.value)}
+              placeholder="Misal: Warteg Bahari"
+              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
+            />
+          </div>
         </div>
 
-        {/* Catatan */}
-        <div>
-          <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
-            Catatan <span className="text-gray-400 dark:text-gray-500 font-normal">(opsional)</span>
-          </label>
-          <input
-            name="notes"
-            value={notesValue}
-            onChange={(e) => setNotesValue(e.target.value)}
-            placeholder="Misal: Makan siang"
-            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-900 dark:text-gray-100 placeholder-gray-400 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 transition"
-          />
-        </div>
-
-        {/* Lokasi */}
-        <div>
-          <label className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5 block">
-            Lokasi <span className="text-gray-400 dark:text-gray-500 font-normal">(opsional)</span>
-          </label>
-          <input
-            name="location"
-            value={locationValue}
-            onChange={(e) => setLocationValue(e.target.value)}
-            placeholder="Misal: Warteg Bahari"
-            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 text-gray-900 dark:text-gray-100 placeholder-gray-400 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 transition"
-          />
+        {/* TANGGAL & JAM */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <label className="text-[11px] font-medium text-zinc-500 mb-1 block">
+              Tanggal
+            </label>
+            <input
+              name="date"
+              type="date"
+              required
+              value={currentDate}
+              onChange={(e) => setCurrentDate(e.target.value)}
+              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3 py-1.5 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500"
+            />
+          </div>
+          <div>
+            <label className="text-[11px] font-medium text-zinc-500 mb-1 block">
+              Jam
+            </label>
+            <input
+              name="time"
+              type="time"
+              required
+              value={currentTime}
+              onChange={(e) => setCurrentTime(e.target.value)}
+              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3 py-1.5 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500"
+            />
+          </div>
         </div>
 
         <SubmitButton disabled={!selectedCategory || !selectedWallet} />
