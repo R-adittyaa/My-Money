@@ -22,6 +22,7 @@ import BalanceDisplay from "@/components/BalanceDisplay";
 import ShareDashboardButton from "@/components/ShareDashboardButton";
 import DailyInsightWidget from "@/components/DailyInsightWidget";
 import DailySparkline, { type DailyCashflowPoint } from "@/components/DailySparkline";
+import BocorHalusRadar from "@/components/BocorHalusRadar";
 import GoalsDebtsPulse from "@/components/GoalsDebtsPulse";
 import RecurringSyncBanner from "@/components/RecurringSyncBanner";
 import QuickTransactionFAB from "@/components/QuickTransactionFAB";
@@ -432,6 +433,9 @@ export default async function DashboardPage({
       {monthTransactions.length > 0 && (
         <DailySparkline points={dailyCashflow} monthLabel={monthLabel} />
       )}
+
+      {/* BOCOR HALUS RADAR */}
+      <BocorHalusRadar transactions={all} />
 
       <GoalsDebtsPulse
         goals={goals as Record<string, unknown>[]}
