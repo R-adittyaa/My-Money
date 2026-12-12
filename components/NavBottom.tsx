@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 const MAIN_NAV = [
@@ -137,6 +137,13 @@ export default function NavBottom() {
     item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
   );
 
+  useEffect(() => {
+    document.body.dataset.radialMenuOpen = radialOpen ? "true" : "false";
+    return () => {
+      document.body.dataset.radialMenuOpen = "false";
+    };
+  }, [radialOpen]);
+
   function handleNavPointerDown(e: React.PointerEvent<HTMLElement>) {
     didSwipeNav.current = false;
     navStart.current = { x: e.clientX, y: e.clientY };
@@ -178,7 +185,6 @@ export default function NavBottom() {
     }
   }
 
-  // Sudut kipas setengah lingkaran di atas tombol radial (dari kiri atas ke kanan atas)
   const startAngleDeg = -162;
   const endAngleDeg = -18;
   const radius = 122;
@@ -196,20 +202,23 @@ export default function NavBottom() {
         </div>
       )}
 
-      {/* Radial Orbital Overlay */}
+      {/* Radial Orbital Overlay di atas FAB */}
       <AnimatePresence>
         {radialOpen && (
-          <div className="lg:hidden fixed inset-0 z-40">
+          <div
+            data-more-menu="true"
+            data-open="true"
+            className="lg:hidden fixed inset-0 z-50"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setRadialOpen(false)}
-              className="absolute inset-0 bg-black/55 backdrop-blur-xs"
+              className="absolute inset-0 bg-black/60 backdrop-blur-xs"
             />
 
-            {/* Anchor tepat di tengah atas bottom bar */}
-            <div className="fixed bottom-12 left-1/2 -translate-x-1/2 z-50">
+            <div className="fixed bottom-14 left-1/2 -translate-x-1/2 z-50">
               {ORBIT_NAV.map((item, idx) => {
                 const step =
                   ORBIT_NAV.length > 1
@@ -237,7 +246,7 @@ export default function NavBottom() {
                     <Link
                       href={item.href}
                       onClick={() => setRadialOpen(false)}
-                      className={`flex flex-col items-center justify-center w-16 h-16 rounded-2xl border shadow-lg transition-transform active:scale-95 ${
+                      className={`flex flex-col items-center justify-center w-16 h-16 rounded-2xl border shadow-xl transition-transform active:scale-95 ${
                         active
                           ? "bg-red-600 border-red-500 text-white"
                           : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100"
@@ -303,7 +312,6 @@ export default function NavBottom() {
             );
           })}
 
-          {/* Tombol Orbital Tengah */}
           <div className="flex justify-center">
             <button
               type="button"

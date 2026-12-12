@@ -7,8 +7,6 @@ import {
   getInsightSettings,
   getGoals,
   getDebts,
-  getCategories,
-  getWallets,
 } from "@/lib/storage";
 import { INSIGHT_TEMPLATES, type MoodType } from "@/lib/insight-config";
 import { auth } from "@/auth";
@@ -25,7 +23,6 @@ import DailySparkline, { type DailyCashflowPoint } from "@/components/DailySpark
 import BocorHalusRadar from "@/components/BocorHalusRadar";
 import GoalsDebtsPulse from "@/components/GoalsDebtsPulse";
 import RecurringSyncBanner from "@/components/RecurringSyncBanner";
-import QuickTransactionFAB from "@/components/QuickTransactionFAB";
 import RecentTransactionsFeed from "@/components/RecentTransactionsFeed";
 
 function categoryIcon(category: string): string {
@@ -49,6 +46,12 @@ function formatRupiah(n: number): string {
 
 function slugifyCategory(name: string): string {
   return encodeURIComponent(name.toLowerCase().trim().replace(/\s+/g, "-"));
+}
+
+function shiftMonth(yearMonth: string, deltaMonths: number): string {
+  const [yStr, mStr] = yearMonth.split("-");
+  const baseDate = new Date(Number(yStr), Number(mStr) - 1 + deltaMonths, 1);
+  return `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function resolveDailyMood(params: {
@@ -78,31 +81,24 @@ export default async function DashboardPage({
   const params = await searchParams;
   const processedCount = await processRecurring(userId);
 
-  const [all, budgets, insightSettings, goals, debts, categories, wallets] =
-    await Promise.all([
-      getTransactions(userId),
-      getBudgets(userId),
-      getInsightSettings(userId).catch(() => null),
-      getGoals(userId).catch(() => []),
-      getDebts(userId).catch(() => []),
-      getCategories(userId).catch(() => []),
-      getWallets(userId).catch(() => []),
-    ]);
+  const [all, budgets, insightSettings, goals, debts] = await Promise.all([
+    getTransactions(userId),
+    getBudgets(userId),
+    getInsightSettings(userId).catch(() => null),
+    getGoals(userId).catch(() => []),
+    getDebts(userId).catch(() => []),
+  ]);
 
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
     now.getDate()
   ).padStart(2, "0")}`;
   const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const activeMonth = params.month || defaultMonth;
+  const activeMonth =
+    params.month && /^\d{4}-\d{2}$/.test(params.month) ? params.month : defaultMonth;
 
-  const prevMonthDate = new Date(activeMonth + "-01");
-  prevMonthDate.setMonth(prevMonthDate.getMonth() - 1);
-  const prevMonthStr = prevMonthDate.toISOString().slice(0, 7);
-
-  const nextMonthDate = new Date(activeMonth + "-01");
-  nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
-  const nextMonthStr = nextMonthDate.toISOString().slice(0, 7);
+  const prevMonthStr = shiftMonth(activeMonth, -1);
+  const nextMonthStr = shiftMonth(activeMonth, 1);
 
   const monthTransactions = all.filter((t) => t.date.startsWith(activeMonth));
   const prevMonthTransactions = all.filter((t) => t.date.startsWith(prevMonthStr));
@@ -168,11 +164,8 @@ export default async function DashboardPage({
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 10);
 
-  const daysInMonth = new Date(
-    Number(activeMonth.slice(0, 4)),
-    Number(activeMonth.slice(5, 7)),
-    0
-  ).getDate();
+  const [activeYear, activeMonthNum] = activeMonth.split("-").map(Number);
+  const daysInMonth = new Date(activeYear, activeMonthNum, 0).getDate();
   const avgDailyExpense = totalExpense / daysInMonth;
 
   const isCurrentMonth = activeMonth === defaultMonth;
@@ -248,10 +241,13 @@ export default async function DashboardPage({
     revalidatePath("/");
   }
 
-  const monthLabel = new Date(activeMonth + "-01").toLocaleDateString("id-ID", {
-    month: "long",
-    year: "numeric",
-  });
+  const monthLabel = new Date(activeYear, activeMonthNum - 1, 1).toLocaleDateString(
+    "id-ID",
+    {
+      month: "long",
+      year: "numeric",
+    }
+  );
 
   return (
     <main className="px-4 sm:px-6 lg:px-8 py-6 space-y-5 max-w-5xl mx-auto lg:mx-0 pb-28">
@@ -500,8 +496,6 @@ export default async function DashboardPage({
           />
         )}
       </section>
-
-      <QuickTransactionFAB categories={categories} wallets={wallets} />
     </main>
   );
 }

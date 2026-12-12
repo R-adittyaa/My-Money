@@ -46,6 +46,18 @@ function computeCalc(left: number, op: Operator, right: number): number {
   }
 }
 
+function getLocalDateAndTime() {
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(now.getDate()).padStart(2, "0")}`;
+  const time = `${String(now.getHours()).padStart(2, "0")}:${String(
+    now.getMinutes()
+  ).padStart(2, "0")}`;
+  return { date, time };
+}
+
 export default function QuickTransactionFAB({ categories, wallets }: Props) {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<"expense" | "income">("expense");
@@ -282,25 +294,22 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
 
     startTransition(async () => {
       try {
-        const now = new Date();
-        const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
-          2,
-          "0"
-        )}-${String(now.getDate()).padStart(2, "0")}`;
+        const { date, time } = getLocalDateAndTime();
 
         await createValidatedTransactionAction({
           date,
+          time,
           amount: numericAmount,
           type,
           category: activeCategory,
           wallet: chosenWallet,
           notes: notes.trim(),
-        });
+        } as Parameters<typeof createValidatedTransactionAction>[0]);
 
         toast.success("Transaksi tersimpan", {
           description: `${type === "expense" ? "-" : "+"}Rp ${numericAmount.toLocaleString(
             "id-ID"
-          )} · ${activeCategory}`,
+          )} · ${activeCategory} (${time})`,
         });
 
         setAmount("");
@@ -323,8 +332,7 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
     type === "expense"
       ? {
           activeChip: "bg-red-600 text-white shadow-xs",
-          submitBtn:
-            "bg-red-600 hover:bg-red-700 focus-visible:ring-red-500",
+          submitBtn: "bg-red-600 hover:bg-red-700 focus-visible:ring-red-500",
           ring: "focus-visible:ring-red-500",
         }
       : {
@@ -347,7 +355,7 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
         type="button"
         onClick={openModal}
         aria-label="Catat transaksi cepat (Ctrl+K)"
-        className="fixed bottom-20 lg:bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white px-4 py-3 shadow-[0_10px_28px_-8px_rgba(220,38,38,0.6)] ring-1 ring-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 motion-reduce:transition-none transition cursor-pointer"
+        className="fixed bottom-20 lg:bottom-5 right-4 z-30 flex items-center gap-2 rounded-full bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white px-4 py-2.5 shadow-[0_10px_28px_-8px_rgba(220,38,38,0.6)] ring-1 ring-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 motion-reduce:transition-none transition cursor-pointer"
       >
         <span aria-hidden="true" className="text-base leading-none font-bold">
           +
@@ -510,15 +518,9 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
                     </div>
 
                     <div className="grid grid-cols-4 gap-1.5">
-                      <button type="button" onClick={() => handleDigitAppend("7")} className={numBtnClass}>
-                        7
-                      </button>
-                      <button type="button" onClick={() => handleDigitAppend("8")} className={numBtnClass}>
-                        8
-                      </button>
-                      <button type="button" onClick={() => handleDigitAppend("9")} className={numBtnClass}>
-                        9
-                      </button>
+                      <button type="button" onClick={() => handleDigitAppend("7")} className={numBtnClass}>7</button>
+                      <button type="button" onClick={() => handleDigitAppend("8")} className={numBtnClass}>8</button>
+                      <button type="button" onClick={() => handleDigitAppend("9")} className={numBtnClass}>9</button>
                       <button
                         type="button"
                         aria-label="Bagi"
@@ -530,15 +532,9 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
                         ÷
                       </button>
 
-                      <button type="button" onClick={() => handleDigitAppend("4")} className={numBtnClass}>
-                        4
-                      </button>
-                      <button type="button" onClick={() => handleDigitAppend("5")} className={numBtnClass}>
-                        5
-                      </button>
-                      <button type="button" onClick={() => handleDigitAppend("6")} className={numBtnClass}>
-                        6
-                      </button>
+                      <button type="button" onClick={() => handleDigitAppend("4")} className={numBtnClass}>4</button>
+                      <button type="button" onClick={() => handleDigitAppend("5")} className={numBtnClass}>5</button>
+                      <button type="button" onClick={() => handleDigitAppend("6")} className={numBtnClass}>6</button>
                       <button
                         type="button"
                         aria-label="Kali"
@@ -550,15 +546,9 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
                         ×
                       </button>
 
-                      <button type="button" onClick={() => handleDigitAppend("1")} className={numBtnClass}>
-                        1
-                      </button>
-                      <button type="button" onClick={() => handleDigitAppend("2")} className={numBtnClass}>
-                        2
-                      </button>
-                      <button type="button" onClick={() => handleDigitAppend("3")} className={numBtnClass}>
-                        3
-                      </button>
+                      <button type="button" onClick={() => handleDigitAppend("1")} className={numBtnClass}>1</button>
+                      <button type="button" onClick={() => handleDigitAppend("2")} className={numBtnClass}>2</button>
+                      <button type="button" onClick={() => handleDigitAppend("3")} className={numBtnClass}>3</button>
                       <button
                         type="button"
                         aria-label="Kurang"
@@ -570,12 +560,8 @@ export default function QuickTransactionFAB({ categories, wallets }: Props) {
                         −
                       </button>
 
-                      <button type="button" onClick={() => handleDigitAppend("0")} className={numBtnClass}>
-                        0
-                      </button>
-                      <button type="button" onClick={() => handleDigitAppend("00")} className={numBtnClass}>
-                        00
-                      </button>
+                      <button type="button" onClick={() => handleDigitAppend("0")} className={numBtnClass}>0</button>
+                      <button type="button" onClick={() => handleDigitAppend("00")} className={numBtnClass}>00</button>
                       <button
                         type="button"
                         onClick={() => handleDigitAppend("000")}

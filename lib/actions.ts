@@ -13,6 +13,13 @@ import {
   validateTransactionInput,
 } from "@/lib/validation";
 
+function getCurrentLocalTimeHHmm(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(
+    now.getMinutes()
+  ).padStart(2, "0")}`;
+}
+
 export async function saveInsightSettingsAction(
   settings: Partial<InsightSettingsType>
 ) {
@@ -32,6 +39,7 @@ export async function saveInsightSettingsAction(
 
 export async function createValidatedTransactionAction(raw: {
   date: string;
+  time?: string;
   amount: number;
   type: "income" | "expense";
   category: string;
@@ -48,7 +56,21 @@ export async function createValidatedTransactionAction(raw: {
     throw new Error(checked.error);
   }
 
-  const created = await addTransaction(session.user.id, checked.data);
+  const localTime =
+    raw.time && /^\d{2}:\d{2}(:\d{2})?$/.test(raw.time)
+      ? raw.time.slice(0, 5)
+      : getCurrentLocalTimeHHmm();
+
+  const payload = {
+    ...checked.data,
+    time: localTime,
+  };
+
+  const created = await addTransaction(
+    session.user.id,
+    payload as Parameters<typeof addTransaction>[1]
+  );
+
   revalidatePath("/");
   revalidatePath("/transaksi");
   revalidatePath("/statistik");

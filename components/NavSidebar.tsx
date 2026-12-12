@@ -209,7 +209,6 @@ export default function NavSidebar() {
       onWheel={handleWheel}
       className="hidden lg:flex lg:flex-col w-60 shrink-0 border-r border-gray-200/90 dark:border-gray-800/90 bg-white dark:bg-gray-900 h-[calc(100vh-3.5rem)] sticky top-14 select-none"
     >
-      {/* Header index ledger */}
       <div className="px-4 pt-3.5 pb-2.5 border-b border-gray-100 dark:border-gray-800/80 flex items-center justify-between">
         <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
           Ledger Index
@@ -229,16 +228,13 @@ export default function NavSidebar() {
         </div>
       )}
 
-      {/* Daftar item bergaya indexed column */}
       <nav
         onMouseLeave={() => setHoveredIdx(null)}
         className="flex-1 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800/70"
       >
         {NAV_ITEMS.map((item, idx) => {
           const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
+            item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           const indexLabel = String(idx + 1).padStart(2, "0");
 
           return (
@@ -292,7 +288,6 @@ export default function NavSidebar() {
         })}
       </nav>
 
-      {/* Preview deskripsi singkat saat hover (terinspirasi hover-preview di video) */}
       <div className="p-3.5 border-t border-gray-200/80 dark:border-gray-800/80 bg-gray-50/70 dark:bg-gray-950/40">
         <AnimatePresence mode="wait">
           <motion.div

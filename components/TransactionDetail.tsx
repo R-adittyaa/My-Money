@@ -7,6 +7,7 @@ import DeleteButton from "./DeleteButton";
 type Transaction = {
   id: string;
   date: string;
+  time?: string;
   amount: number;
   type: "income" | "expense";
   category: string;
@@ -21,6 +22,90 @@ type Props = {
   onDelete: (formData: FormData) => Promise<void>;
   onUpdate: (formData: FormData) => Promise<void>;
 };
+
+const DISPLAY_TIMEZONE = "Asia/Jakarta";
+
+function normalizeTimeHHmm(raw?: string): string {
+  if (!raw) return "";
+  const cleaned = raw.trim().replace(".", ":");
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(cleaned);
+  if (!match) return "";
+  return `${match[1]}:${match[2]}`;
+}
+
+function parseDateTimeParts(
+  dateStr: string,
+  explicitTime?: string
+): {
+  dateOnly: string;
+  timeOnly: string;
+  dateObj: Date | null;
+} {
+  const raw = (dateStr || "").trim();
+  const propTime = normalizeTimeHHmm(explicitTime);
+
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (dateOnlyMatch) {
+    const y = Number(dateOnlyMatch[1]);
+    const m = Number(dateOnlyMatch[2]);
+    const d = Number(dateOnlyMatch[3]);
+    return {
+      dateOnly: `${dateOnlyMatch[1]}-${dateOnlyMatch[2]}-${dateOnlyMatch[3]}`,
+      timeOnly: propTime,
+      dateObj: new Date(Date.UTC(y, m - 1, d, 12, 0, 0)),
+    };
+  }
+
+  const flexibleDateTimeMatch =
+    /^(\d{4})-(\d{2})-(\d{2})[T\s]+([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/i.exec(
+      raw
+    );
+  if (flexibleDateTimeMatch) {
+    const y = Number(flexibleDateTimeMatch[1]);
+    const m = Number(flexibleDateTimeMatch[2]);
+    const d = Number(flexibleDateTimeMatch[3]);
+    const hh = flexibleDateTimeMatch[4];
+    const mm = flexibleDateTimeMatch[5];
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+
+    if (!hasTimezone) {
+      return {
+        dateOnly: `${flexibleDateTimeMatch[1]}-${flexibleDateTimeMatch[2]}-${flexibleDateTimeMatch[3]}`,
+        timeOnly: propTime || `${hh}:${mm}`,
+        dateObj: new Date(Date.UTC(y, m - 1, d, 12, 0, 0)),
+      };
+    }
+  }
+
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    return {
+      dateOnly: raw.slice(0, 10),
+      timeOnly: propTime,
+      dateObj: null,
+    };
+  }
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: DISPLAY_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(parsed);
+
+  const map = Object.fromEntries(
+    parts.filter((p) => p.type !== "literal").map((p) => [p.type, p.value])
+  );
+
+  return {
+    dateOnly: `${map.year}-${map.month}-${map.day}`,
+    timeOnly: propTime || `${map.hour}:${map.minute}`,
+    dateObj: parsed,
+  };
+}
 
 export default function TransactionDetail({
   transaction: t,
@@ -106,23 +191,23 @@ export default function TransactionDetail({
     return sign + "Rp " + Math.abs(n).toLocaleString("id-ID");
   };
 
-  const formatTanggal = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return (
-      d.toLocaleDateString("id-ID", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }) +
-      " · " +
-      d
-        .toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-        .replace(".", ":")
-    );
+  const parsedParts = parseDateTimeParts(t.date, t.time);
+
+  const formatTanggal = (dateStr: string, explicitTime?: string) => {
+    const info = parseDateTimeParts(dateStr, explicitTime);
+    if (!info.dateObj) return dateStr;
+
+    const dateFormatted = info.dateObj.toLocaleDateString("id-ID", {
+      timeZone: DISPLAY_TIMEZONE,
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+
+    if (!info.timeOnly) return dateFormatted;
+
+    return `${dateFormatted} · ${info.timeOnly}`;
   };
 
   async function handleEditSubmit(formData: FormData) {
@@ -255,7 +340,7 @@ export default function TransactionDetail({
                   <div className="flex justify-between gap-2">
                     <span className="text-gray-500 dark:text-gray-400">Waktu</span>
                     <span className="font-medium text-right text-gray-900 dark:text-gray-100">
-                      {formatTanggal(t.date)}
+                      {formatTanggal(t.date, t.time)}
                     </span>
                   </div>
                   <div className="flex flex-col pt-1">
@@ -332,20 +417,14 @@ export default function TransactionDetail({
                   <input
                     name="date"
                     type="date"
-                    defaultValue={t.date.slice(0, 10)}
+                    defaultValue={parsedParts.dateOnly}
                     required
                     className={`${inputClass} tabular-nums`}
                   />
                   <input
                     name="time"
                     type="time"
-                    defaultValue={new Date(t.date)
-                      .toLocaleTimeString("id-ID", {
-                        hour12: false,
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                      .replace(".", ":")}
+                    defaultValue={parsedParts.timeOnly || "00:00"}
                     required
                     className={`${inputClass} tabular-nums`}
                   />

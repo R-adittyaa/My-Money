@@ -26,7 +26,7 @@ export default function AppLayout({
       <AppHeader />
       <div className="flex">
         <NavSidebar />
-        <div className="flex-1 min-w-0 pb-20 lg:pb-0">
+        <div className="flex-1 min-w-0 pb-24 lg:pb-0">
           {children}
         </div>
       </div>

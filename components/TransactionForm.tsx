@@ -135,10 +135,15 @@ function computeCalc(left: number, op: Operator, right: number): number {
 
 function getInitialDateTime() {
   const now = new Date();
-  const date = now.toISOString().slice(0, 10);
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
   const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
-  return { date, time: `${hh}:${mm}` };
+  const min = String(now.getMinutes()).padStart(2, "0");
+  return {
+    date: `${yyyy}-${mm}-${dd}`,
+    time: `${hh}:${min}`,
+  };
 }
 
 const emptySubscribe = () => () => {};
@@ -171,15 +176,15 @@ export default function TransactionForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [, startTransition] = useTransition();
   const [formKey, setFormKey] = useState(0);
-
   const isMounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
 
-  const [currentDate, setCurrentDate] = useState(() => getInitialDateTime().date);
-  const [currentTime, setCurrentTime] = useState(() => getInitialDateTime().time);
+  const initialDt = getInitialDateTime();
+  const [currentDate, setCurrentDate] = useState(() => initialDt.date);
+  const [currentTime, setCurrentTime] = useState(() => initialDt.time);
   const [selectedType, setSelectedType] = useState<"expense" | "income">("expense");
   const [notesValue, setNotesValue] = useState<string>("");
   const [locationValue, setLocationValue] = useState<string>("");
@@ -227,7 +232,6 @@ export default function TransactionForm({
       label: cleanLabel.slice(0, 22),
       ...entry,
     };
-
     setSmartTemplates((prev) => {
       const deduped = prev.filter((item) => item.id !== nextItem.id);
       const updated = [nextItem, ...deduped].slice(0, 4);
@@ -246,23 +250,19 @@ export default function TransactionForm({
   const suggestedCategoryName = useMemo(() => {
     const cleanNote = notesValue.trim().toLowerCase();
     if (!cleanNote) return null;
-
     const availableForType = categories.filter(
       (c) => c.type === selectedType || c.type === "both"
     );
     if (availableForType.length === 0) return null;
-
     const matchedRule = KEYWORD_CATEGORY_MAP.find((rule) =>
       rule.keywords.some((kw) => cleanNote.includes(kw))
     );
-
     if (matchedRule) {
       const found = availableForType.find((c) =>
         matchedRule.hints.some((h) => c.name.toLowerCase().includes(h))
       );
       if (found) return found.name;
     }
-
     const directMatch = availableForType.find((c) =>
       cleanNote.includes(c.name.toLowerCase())
     );
@@ -290,21 +290,18 @@ export default function TransactionForm({
     const safePeople = Math.max(1, Math.min(50, Math.round(people || 1)));
     const feeVal = Number(feeRaw.replace(/\D/g, "")) || 0;
     const discVal = Number(discRaw.replace(/\D/g, "")) || 0;
-
     const baseShare = safePeople > 1 ? Math.round(safeSub / safePeople) : safeSub;
     const netAdjustment = feeVal - discVal;
     const adjustedShare =
       safePeople > 1 && shareAdjustments
         ? Math.round(netAdjustment / safePeople)
         : netAdjustment;
-
     return Math.max(0, baseShare + adjustedShare);
   }
 
   function syncAmountInputs(nextNum: number, lockToKeypad = showKeypad) {
     const hiddenInput = getHiddenAmountInput();
     const visibleInput = getVisibleAmountInput();
-
     const safe = Math.max(0, Math.round(nextNum));
     if (hiddenInput) {
       hiddenInput.value = safe > 0 ? String(safe) : "";
@@ -343,7 +340,6 @@ export default function TransactionForm({
     setSelectedType(tpl.type);
     setNotesValue(tpl.notes);
     setLocationValue(tpl.location ?? "");
-
     const matchedCat = categories.find(
       (c) =>
         (c.type === tpl.type || c.type === "both") &&
@@ -352,7 +348,6 @@ export default function TransactionForm({
     if (matchedCat) {
       setSelectedCategory(matchedCat.name);
     }
-
     const matchedWallet = wallets.find(
       (w) => w.name.toLowerCase() === tpl.wallet.toLowerCase()
     );
@@ -361,7 +356,6 @@ export default function TransactionForm({
     } else if (!selectedWallet && wallets.length > 0) {
       setSelectedWallet(wallets[0].name);
     }
-
     setSplitPeople(1);
     setExtraFee("");
     setDiscountAmount("");
@@ -370,7 +364,6 @@ export default function TransactionForm({
     setAccumulator(null);
     setOperator(null);
     setWaitingForOperand(false);
-
     requestAnimationFrame(() => {
       syncAmountInputs(tpl.amount);
     });
@@ -379,11 +372,9 @@ export default function TransactionForm({
   function selectToolTab(nextTab: ToolTab) {
     const resolved = activeTab === nextTab ? "none" : nextTab;
     setActiveTab(resolved);
-
     const visibleInput = getVisibleAmountInput();
     const hiddenInput = getHiddenAmountInput();
     const keypadActive = resolved === "keypad";
-
     if (visibleInput) {
       visibleInput.readOnly = keypadActive;
       visibleInput.inputMode = keypadActive ? "none" : "numeric";
@@ -391,7 +382,6 @@ export default function TransactionForm({
         visibleInput.blur();
       }
     }
-
     if (keypadActive) {
       const currentNum = Number(hiddenInput?.value || 0);
       setCalcCurrentStr(sanitizeDigits(String(currentNum)));
@@ -406,7 +396,6 @@ export default function TransactionForm({
     const current = Number(hiddenInput?.value || 0);
     const next = reset ? 0 : current + delta;
     const clean = sanitizeDigits(String(next));
-
     setCalcCurrentStr(clean);
     setAccumulator(null);
     setOperator(null);
@@ -437,7 +426,6 @@ export default function TransactionForm({
       applySubtotalWithAdjustments(sub);
       return;
     }
-
     if (calcCurrentStr === "0" && /^0+$/.test(suffix)) {
       setCalcCurrentStr("0");
       const sub =
@@ -447,11 +435,9 @@ export default function TransactionForm({
       applySubtotalWithAdjustments(sub);
       return;
     }
-
     const base = calcCurrentStr === "0" ? "" : calcCurrentStr;
     const next = sanitizeDigits(base + suffix);
     setCalcCurrentStr(next);
-
     const numVal = Number(next);
     const sub =
       accumulator !== null && operator !== null
@@ -483,7 +469,6 @@ export default function TransactionForm({
 
   function handleKeypadOperator(nextOp: Operator) {
     const inputVal = Number(calcCurrentStr) || 0;
-
     if (accumulator === null) {
       setAccumulator(inputVal);
       setCalcCurrentStr("0");
@@ -496,7 +481,6 @@ export default function TransactionForm({
     } else {
       setCalcCurrentStr("0");
     }
-
     setOperator(nextOp);
     setWaitingForOperand(true);
   }
@@ -506,7 +490,6 @@ export default function TransactionForm({
     const rightVal = waitingForOperand ? accumulator : Number(calcCurrentStr) || 0;
     const result = computeCalc(accumulator, operator, rightVal);
     const cleanResult = sanitizeDigits(String(result));
-
     setCalcCurrentStr(cleanResult);
     setAccumulator(null);
     setOperator(null);
@@ -531,6 +514,7 @@ export default function TransactionForm({
       : null;
 
   const activeSubtotalForSplit = useMemo(() => {
+    void formKey;
     const currentAmount = Number(getHiddenAmountInput()?.value || 0);
     return calcPreview > 0 ? calcPreview : currentAmount;
   }, [calcPreview, formKey]);
@@ -556,7 +540,6 @@ export default function TransactionForm({
     const discVal = Number(discountAmount.replace(/\D/g, "")) || 0;
     if (feeVal > 0) parts.push(`+ongkir/admin Rp ${feeVal.toLocaleString("id-ID")}`);
     if (discVal > 0) parts.push(`-diskon Rp ${discVal.toLocaleString("id-ID")}`);
-
     if (parts.length === 0) return;
     const summary = parts.join(", ");
     setNotesValue((prev) => (prev.trim() ? `${prev.trim()} (${summary})` : summary));
@@ -587,14 +570,13 @@ export default function TransactionForm({
     const snapshot = {
       date: String(formData.get("date") || currentDate),
       time: String(formData.get("time") || currentTime),
-      type: (String(formData.get("type") || selectedType) as "expense" | "income"),
+      type: String(formData.get("type") || selectedType) as "expense" | "income",
       amount,
       category: String(formData.get("category") || selectedCategory),
       wallet: String(formData.get("wallet") || selectedWallet),
       notes: String(formData.get("notes") || notesValue),
       location: String(formData.get("location") || locationValue),
     };
-
     startTransition(async () => {
       try {
         await action(formData);
@@ -608,7 +590,6 @@ export default function TransactionForm({
             location: snapshot.location,
           });
         }
-
         toast.success("Transaksi tersimpan!", {
           description: `Rp ${amount.toLocaleString("id-ID")}`,
           action: onUndoLastTransaction
@@ -649,7 +630,6 @@ export default function TransactionForm({
 
   const numBtnClass =
     "h-11 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-100 font-bold text-sm tabular-nums hover:border-red-500 transition cursor-pointer select-none";
-
   const opBtnClass =
     "h-11 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-bold text-sm hover:border-red-500 hover:text-red-600 transition cursor-pointer select-none";
 
@@ -669,7 +649,6 @@ export default function TransactionForm({
           <span className="text-[11px] font-medium text-zinc-400">* Wajib</span>
         </div>
 
-        {/* COMMAND TAB STRIP */}
         <div className="grid grid-cols-3 gap-1 rounded-2xl bg-zinc-100 dark:bg-zinc-950 p-1 border border-zinc-200/70 dark:border-zinc-800">
           <button
             type="button"
@@ -762,7 +741,6 @@ export default function TransactionForm({
                 + Catatan
               </button>
             </div>
-
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -796,7 +774,6 @@ export default function TransactionForm({
                 </button>
               ))}
             </div>
-
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 block mb-1">
@@ -845,7 +822,6 @@ export default function TransactionForm({
                 />
               </div>
             </div>
-
             {splitPeople > 1 && (
               <label className="flex items-center gap-2 text-[11px] text-zinc-700 dark:text-zinc-300 cursor-pointer select-none">
                 <input
@@ -870,7 +846,6 @@ export default function TransactionForm({
           </div>
         )}
 
-        {/* TIPE TRANSAKSI */}
         <input type="hidden" name="type" value={selectedType} />
         <div className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-100 dark:bg-zinc-950 p-1">
           <button
@@ -903,7 +878,6 @@ export default function TransactionForm({
           </button>
         </div>
 
-        {/* NOMINAL + PRESET + KEYPAD */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
@@ -919,7 +893,6 @@ export default function TransactionForm({
               </button>
             )}
           </div>
-
           <div
             onMouseDown={(e) => {
               if (!showKeypad) return;
@@ -932,7 +905,6 @@ export default function TransactionForm({
           >
             <AmountInput name="amount" required autoFocus={false} />
           </div>
-
           <div className="flex flex-wrap items-center gap-1.5">
             {QUICK_PRESETS.map((preset) => (
               <button
@@ -952,7 +924,6 @@ export default function TransactionForm({
               Reset
             </button>
           </div>
-
           {showKeypad && (
             <div
               data-no-swipe="true"
@@ -973,28 +944,23 @@ export default function TransactionForm({
                   Rp {calcPreview.toLocaleString("id-ID")}
                 </span>
               </div>
-
               <div className="grid grid-cols-4 gap-1.5">
                 <button type="button" onClick={() => handleKeypadDigit("7")} className={numBtnClass}>7</button>
                 <button type="button" onClick={() => handleKeypadDigit("8")} className={numBtnClass}>8</button>
                 <button type="button" onClick={() => handleKeypadDigit("9")} className={numBtnClass}>9</button>
                 <button type="button" aria-label="Bagi" onClick={() => handleKeypadOperator("÷")} className={opBtnClass}>÷</button>
-
                 <button type="button" onClick={() => handleKeypadDigit("4")} className={numBtnClass}>4</button>
                 <button type="button" onClick={() => handleKeypadDigit("5")} className={numBtnClass}>5</button>
                 <button type="button" onClick={() => handleKeypadDigit("6")} className={numBtnClass}>6</button>
                 <button type="button" aria-label="Kali" onClick={() => handleKeypadOperator("×")} className={opBtnClass}>×</button>
-
                 <button type="button" onClick={() => handleKeypadDigit("1")} className={numBtnClass}>1</button>
                 <button type="button" onClick={() => handleKeypadDigit("2")} className={numBtnClass}>2</button>
                 <button type="button" onClick={() => handleKeypadDigit("3")} className={numBtnClass}>3</button>
                 <button type="button" aria-label="Kurang" onClick={() => handleKeypadOperator("-")} className={opBtnClass}>−</button>
-
                 <button type="button" onClick={() => handleKeypadDigit("0")} className={numBtnClass}>0</button>
                 <button type="button" onClick={() => handleKeypadDigit("00")} className={numBtnClass}>00</button>
                 <button type="button" onClick={() => handleKeypadDigit("000")} className={`${numBtnClass} text-red-600`}>000</button>
                 <button type="button" aria-label="Tambah" onClick={() => handleKeypadOperator("+")} className={opBtnClass}>+</button>
-
                 <button type="button" onClick={() => applyPresetAmount(0, true)} className="h-10 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold text-zinc-600 cursor-pointer">C</button>
                 <button type="button" aria-label="Hapus satu digit" onClick={handleKeypadBackspace} className="h-10 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm font-bold cursor-pointer">⌫</button>
                 <button type="button" disabled={!operator} onClick={handleKeypadEquals} className="col-span-2 h-10 rounded-xl bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 disabled:opacity-40 text-xs font-bold cursor-pointer disabled:cursor-not-allowed">
@@ -1005,7 +971,6 @@ export default function TransactionForm({
           )}
         </div>
 
-        {/* KATEGORI & DOMPET */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 block">
@@ -1025,7 +990,6 @@ export default function TransactionForm({
               <span className="text-[10px] opacity-60">▼</span>
             </button>
           </div>
-
           <div>
             <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 block">
               Sumber Dana <span className="text-red-500">*</span>
@@ -1061,7 +1025,6 @@ export default function TransactionForm({
           </div>
         )}
 
-        {/* CATATAN & LOKASI */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 block">
@@ -1089,7 +1052,6 @@ export default function TransactionForm({
           </div>
         </div>
 
-        {/* TANGGAL & JAM */}
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="text-[11px] font-medium text-zinc-500 mb-1 block">
