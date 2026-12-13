@@ -4,7 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "My Money — Catatan Keuangan",
     short_name: "My Money",
-    description: "Aplikasi pencatat pemasukan, pengeluaran, dompet, budget, dan patungan harian.",
+    description:
+      "Aplikasi pencatat pemasukan, pengeluaran, dompet, budget, dan patungan harian.",
     start_url: "/",
     scope: "/",
     display: "standalone",
@@ -14,21 +15,21 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["finance", "productivity"],
     icons: [
       {
-        src: "/icons/icon-192x192.png",
+        src: "/icons/icon-192.jpg",
         sizes: "192x192",
-        type: "image/png",
+        type: "image/jpeg",
         purpose: "any",
       },
       {
-        src: "/icons/icon-512x512.png",
+        src: "/icons/icon-512.jpg",
         sizes: "512x512",
-        type: "image/png",
+        type: "image/jpeg",
         purpose: "any",
       },
       {
-        src: "/icons/icon-maskable-512x512.png",
+        src: "/icons/icon-maskable-512.jpg",
         sizes: "512x512",
-        type: "image/png",
+        type: "image/jpeg",
         purpose: "maskable",
       },
     ],
