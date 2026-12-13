@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import InstallPrompt from "@/components/InstallPrompt";
-import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import Toaster from "@/components/Toaster";
 import SessionProvider from "@/components/SessionProvider";
 import ThemeProvider from "@/components/ThemeProvider";
+import PwaRegistrar from "@/components/PwaRegistrar";
 
 const geist = Geist({ subsets: ["latin"] });
 
@@ -19,8 +19,7 @@ export const metadata: Metadata = {
     title: "My Money",
   },
   icons: {
-    // PAKE .JPG KARENA FILENYA JPG
-    icon: "/icons/icon-192.jpg", 
+    icon: "/icons/icon-192.jpg",
     apple: "/icons/icon-192.jpg",
   },
 };
@@ -40,12 +39,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id" suppressHydrationWarning>
-      <body className={`${geist.className} bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen antialiased transition-colors duration-300`}>
+      <body
+        className={`${geist.className} bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen antialiased transition-colors duration-300`}
+      >
         <ThemeProvider>
           <SessionProvider>
             {children}
             <InstallPrompt />
-            <ServiceWorkerRegister />
+            <PwaRegistrar />
             <Toaster />
           </SessionProvider>
         </ThemeProvider>
