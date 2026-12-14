@@ -1,12 +1,8 @@
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "com.mymoney.app",
-      "sha256_cert_fingerprints": [
-        "ISI_DENGAN_SHA256_FINGERPRINT_KEYSTORE_KAMU"
-      ]
-    }
-  }
-]
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.my_money_seven_black.twa",
+        "sha256_cert_fingerprints": ["6F:62:5C:01:17:D4:E0:26:0D:51:7F:FF:AE:F0:BB:55:50:5C:22:B6:AD:1D:52:37:21:A8:1D:BF:85:E6:3A:28"]
+      }
+    }]
